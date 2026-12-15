@@ -192,6 +192,8 @@
         .price-main-strike { font-size: 13.5px; color: #64748b; text-decoration: line-through; font-weight: 600; }
         .offer-save-tag { font-size: 10.5px; font-weight: 800; background: rgba(37, 211, 102, 0.16); color: var(--accent-green); border: 1px solid rgba(37, 211, 102, 0.35); padding: 2px 8px; border-radius: 12px; }
         .validity-pill { font-size: 11px; font-weight: 700; color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); padding: 2px 8px; border-radius: 10px; display: inline-block; width: fit-content; }
+        .lock-pill-bound { font-size: 10.5px; font-weight: 700; color: #38bdf8; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); padding: 2px 8px; border-radius: 10px; }
+        .lock-pill-free { font-size: 10.5px; font-weight: 700; color: #4ade80; background: rgba(74, 222, 128, 0.12); border: 1px solid rgba(74, 222, 128, 0.35); padding: 2px 8px; border-radius: 10px; }
 
         .buyer-key-row {
             background: #090c12;
@@ -453,7 +455,7 @@
             <div class="page-view-header">
                 <div>
                     <h2 style="font-family:'Cinzel', serif; font-size:26px; color:var(--gold);">⚡ DHT SOFTWARE STORE</h2>
-                    <p style="font-size:12.5px; color:var(--text-gray);">Master Studio Tools, Flipbooks, Links & Digital Studio Products</p>
+                    <p style="font-size:12.5px; color:var(--text-gray);">Master Studio Tools, Flipbooks, Links & Digital Studio Products (1 Key = 1 User/Device Lock)</p>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-gold editor-only" onclick="openAddSoftwareModal()">+ Add New Software</button>
@@ -468,7 +470,7 @@
                     FAST, CLEAN & DIRECT STUDIO TOOLS
                 </h1>
                 <p style="font-size:13.5px; color:#cbd5e1; max-width:650px; margin:0 auto;">
-                    Instant Scan-to-Pay UPI QR, buyer registration with lead recovery, and dedicated license keys.
+                    Instant Scan-to-Pay UPI QR, buyer registration with lead recovery, and single-device locked license keys.
                 </p>
             </div>
 
@@ -585,17 +587,17 @@
 
     <!-- MODAL: PER-SOFTWARE BUYER KEYS MANAGER -->
     <div class="modal" id="buyerKeysModal">
-        <div class="modal-box" style="max-width: 640px;">
+        <div class="modal-box" style="max-width: 680px;">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:14px;">
                 <div>
                     <h3 class="modal-title" id="buyerKeysModalTitle" style="margin:0; font-size:16px;">🔑 Buyer Keys</h3>
-                    <p style="font-size:11.5px; color:var(--text-gray);" id="buyerKeysSubtitle">Manage Software Buyer Keys</p>
+                    <p style="font-size:11.5px; color:var(--text-gray);" id="buyerKeysSubtitle">Manage Single-User Locked Software Buyer Keys</p>
                 </div>
                 <button type="button" class="btn btn-dark" style="padding:3px 9px; font-size:11px;" onclick="closeModal('buyerKeysModal')">✕</button>
             </div>
 
             <div style="background:#090c12; border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:16px;">
-                <h4 style="font-size:12px; color:var(--gold); margin-bottom:10px; text-transform:uppercase;">+ Generate / Issue Buyer Key</h4>
+                <h4 style="font-size:12px; color:var(--gold); margin-bottom:10px; text-transform:uppercase;">+ Generate / Issue Single-User Buyer Key</h4>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                     <input type="text" id="newBuyerNameInput" class="form-control" placeholder="Buyer Name / Studio (e.g. Raja Studio)" style="flex:1; min-width:160px;">
                     <input type="number" id="newBuyerDaysInput" class="form-control" placeholder="Days (0=Lifetime)" min="0" style="width:140px;">
@@ -606,7 +608,7 @@
                 </div>
             </div>
 
-            <div id="buyerKeysListContainer" style="max-height:300px; overflow-y:auto;"></div>
+            <div id="buyerKeysListContainer" style="max-height:320px; overflow-y:auto;"></div>
         </div>
     </div>
 
@@ -674,9 +676,9 @@
             </div>
 
             <div class="form-group">
-                <label style="color:var(--gold);">🔑 Master / Default License Key</label>
-                <input type="text" id="swLicenseKeyInput" class="form-control" placeholder="e.g. DHT-KEY-199">
-                <small style="font-size:11px; color:var(--text-gray);">Har buyer ke liye alag key bhi '🔑 Keys' button se add kar sakte hain.</small>
+                <label style="color:var(--gold);">🔑 Master Key (Optional Admin Fallback)</label>
+                <input type="text" id="swLicenseKeyInput" class="form-control" placeholder="e.g. DHT-MASTER-199">
+                <small style="font-size:11px; color:var(--text-gray);">Har buyer ke liye alag single-user key '🔑 Keys' button se add karein taaki ek key sirf ek hi aadmi/device use kar sake.</small>
             </div>
 
             <div class="modal-btns">
@@ -688,10 +690,11 @@
 
     <!-- MODAL: CLIENT ENTER LICENSE KEY TO UNLOCK -->
     <div class="modal" id="softwareKeyUnlockModal">
-        <div class="modal-box" style="max-width: 390px; text-align: center;">
+        <div class="modal-box" style="max-width: 400px; text-align: center;">
             <span style="font-size:38px; color:var(--gold);">🔑</span>
             <h3 class="modal-title" style="margin: 8px 0 4px;" id="keyUnlockTitle">Unlock Software</h3>
-            <p style="font-size:11.5px; color:var(--gold-light); margin-bottom:12px;" id="keyUnlockValidityHint"></p>
+            <p style="font-size:11.5px; color:var(--gold-light); margin-bottom:6px;" id="keyUnlockValidityHint"></p>
+            <p style="font-size:11px; color:var(--text-gray); margin-bottom:12px;">🔒 Single-User Lock: Key ek baar activate hone ke baad sirf isi device par chalegi.</p>
             <input type="text" id="softwareEnteredKeyInput" class="form-control" style="text-align:center; font-size:17px; letter-spacing:3px; text-transform:uppercase; margin-bottom:14px;" placeholder="ENTER LICENSE KEY" autofocus>
             <div class="modal-btns" style="justify-content:center;">
                 <button type="button" class="btn btn-dark" onclick="closeModal('softwareKeyUnlockModal')">Cancel</button>
@@ -1142,10 +1145,29 @@
         let globalStoreOrders = [];
         let activePaySoftware = null;
         let activeKeysSoftwareId = null;
-        let currentActiveOrderId = null; // Tracks current pending order for cancellation/completion
+        let currentActiveOrderId = null;
 
         const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80";
         const DEFAULT_SW_THUMB = "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&auto=format&fit=crop&q=80";
+
+        /* SINGLE-DEVICE / SINGLE-USER LOCK IDENTIFIER */
+        function getOrCreateDeviceId() {
+            const devKey = "DHT_STUDIO_SINGLE_DEVICE_ID";
+            try {
+                let id = localStorage.getItem(devKey);
+                if (!id) {
+                    const rand = Math.random().toString(36).substring(2, 10).toUpperCase();
+                    const stamp = Date.now().toString(36).toUpperCase();
+                    id = `DEV-${stamp}-${rand}`;
+                    localStorage.setItem(devKey, id);
+                }
+                return id;
+            } catch (e) {
+                return "DEV-SESSION-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+            }
+        }
+
+        const CURRENT_DEVICE_ID = getOrCreateDeviceId();
 
         function formatValidityLabel(days) {
             const d = parseInt(days || 0, 10);
@@ -1159,6 +1181,7 @@
                 if (!raw) return { ok: false, expired: false };
                 const data = JSON.parse(raw);
                 if (!data || data.key !== expectedKey) return { ok: false, expired: false };
+                if (data.deviceId && data.deviceId !== CURRENT_DEVICE_ID) return { ok: false, expired: false };
                 if (days <= 0) return { ok: true, expired: false };
                 const exp = parseInt(data.activatedAt || 0, 10) + days * 86400000;
                 if (Date.now() > exp) return { ok: false, expired: true };
@@ -1170,42 +1193,103 @@
 
         function saveLocalLicense(storageKey, key) {
             try {
-                localStorage.setItem(storageKey, JSON.stringify({ key: key, activatedAt: Date.now() }));
+                localStorage.setItem(storageKey, JSON.stringify({
+                    key: key,
+                    deviceId: CURRENT_DEVICE_ID,
+                    activatedAt: Date.now()
+                }));
             } catch (e) {}
         }
 
-        function findMatchingKeyForSoftware(sw, enteredUpper) {
-            if (!sw) return null;
-            const buyerKeys = Array.isArray(sw.buyerKeys) ? sw.buyerKeys : [];
-            const matchedBuyer = buyerKeys.find(k =>
-                k && !k.revoked && String(k.key || "").trim().toUpperCase() === enteredUpper
-            );
-            if (matchedBuyer) {
-                return {
-                    matchedKey: String(matchedBuyer.key).trim().toUpperCase(),
-                    validityDays: parseInt(matchedBuyer.validityDays !== undefined ? matchedBuyer.validityDays : (sw.validityDays || 0), 10) || 0,
-                    buyerName: matchedBuyer.buyer || "Buyer"
-                };
+        /* STRICT SINGLE-USER / SINGLE-DEVICE KEY VALIDATION */
+        async function validateAndBindSoftwareKey(sw, enteredUpper) {
+            if (!sw || !enteredUpper) {
+                return { valid: false, reason: "Please enter a valid License Key." };
             }
 
-            const masterKey = String(sw.licenseKey || "").trim().toUpperCase();
-            if (masterKey && enteredUpper === masterKey) {
-                return {
-                    matchedKey: masterKey,
-                    validityDays: parseInt(sw.validityDays || 0, 10) || 0,
-                    buyerName: "Master Key"
-                };
-            }
-
+            // Admin Master PIN allows admin access without binding buyer key
             if (enteredUpper === String(currentMasterPin || "").trim().toUpperCase()) {
                 return {
-                    matchedKey: masterKey || enteredUpper,
+                    valid: true,
+                    isAdminPin: true,
+                    matchedKey: String(sw.licenseKey || enteredUpper).trim().toUpperCase(),
                     validityDays: 0,
                     buyerName: "Admin PIN"
                 };
             }
 
-            return null;
+            const buyerKeys = Array.isArray(sw.buyerKeys) ? sw.buyerKeys : [];
+            const keyIndex = buyerKeys.findIndex(k =>
+                k && String(k.key || "").trim().toUpperCase() === enteredUpper
+            );
+
+            if (keyIndex !== -1) {
+                const item = buyerKeys[keyIndex];
+
+                if (item.revoked) {
+                    return { valid: false, reason: "❌ Yeh key Admin dwara revoke / block kar di gayi hai." };
+                }
+
+                // Check if already bound to another user/device
+                if (item.boundDeviceId && item.boundDeviceId !== CURRENT_DEVICE_ID) {
+                    return {
+                        valid: false,
+                        reason: "🚫 Yeh key pehle hi kisi aur aadmi/device par used ho chuki hai! Ek key sirf ek hi user ke liye valid hai."
+                    };
+                }
+
+                // Bind to this device if not yet bound
+                if (!item.boundDeviceId) {
+                    const updatedKeys = [...buyerKeys];
+                    updatedKeys[keyIndex] = Object.assign({}, item, {
+                        boundDeviceId: CURRENT_DEVICE_ID,
+                        boundAt: Date.now()
+                    });
+                    if (db) {
+                        await db.collection("store_softwares").doc(sw.id).update({ buyerKeys: updatedKeys });
+                    }
+                }
+
+                const vDays = parseInt(item.validityDays !== undefined ? item.validityDays : (sw.validityDays || 0), 10) || 0;
+                const baseTime = parseInt(item.boundAt || Date.now(), 10);
+                if (vDays > 0 && Date.now() > (baseTime + vDays * 86400000)) {
+                    return { valid: false, reason: "⚠️ Is key ki validity expire ho chuki hai." };
+                }
+
+                return {
+                    valid: true,
+                    isAdminPin: false,
+                    matchedKey: String(item.key).trim().toUpperCase(),
+                    validityDays: vDays,
+                    buyerName: item.buyer || "Buyer"
+                };
+            }
+
+            // Master key check (also single-device locked if used by non-admin)
+            const masterKey = String(sw.licenseKey || "").trim().toUpperCase();
+            if (masterKey && enteredUpper === masterKey) {
+                if (sw.masterBoundDeviceId && sw.masterBoundDeviceId !== CURRENT_DEVICE_ID) {
+                    return {
+                        valid: false,
+                        reason: "🚫 Yeh key pehle hi kisi aur device par active ho chuki hai! Ek key sirf ek hi aadmi use kar sakta hai."
+                    };
+                }
+                if (!sw.masterBoundDeviceId && db) {
+                    await db.collection("store_softwares").doc(sw.id).update({
+                        masterBoundDeviceId: CURRENT_DEVICE_ID,
+                        masterBoundAt: Date.now()
+                    });
+                }
+                return {
+                    valid: true,
+                    isAdminPin: false,
+                    matchedKey: masterKey,
+                    validityDays: parseInt(sw.validityDays || 0, 10) || 0,
+                    buyerName: "Single-User Key"
+                };
+            }
+
+            return { valid: false, reason: "❌ Galat License Key!" };
         }
 
         function syncMasterPin() {
@@ -1396,7 +1480,10 @@
                         <div class="store-card-body">
                             <div>
                                 <h3 style="font-family:'Cinzel', serif; font-size:17px; font-weight:800; color:#fff; margin-bottom:6px;">${sw.name}</h3>
-                                <span class="validity-pill" style="margin-bottom:8px;">${formatValidityLabel(valDays)}</span>
+                                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                                    <span class="validity-pill">${formatValidityLabel(valDays)}</span>
+                                    <span class="lock-pill-bound">🔒 1 Key = 1 User</span>
+                                </div>
                                 <p style="font-size:12px; color:var(--text-gray); line-height:1.45;">${sw.desc || 'Digital studio product.'}</p>
                             </div>
                             <div class="price-badge-row">
@@ -1457,7 +1544,6 @@
 
             const finalPrice = (activePaySoftware.offerPrice && activePaySoftware.offerPrice > 0) ? activePaySoftware.offerPrice : activePaySoftware.mainPrice;
 
-            // 1. Instantly save lead to Firestore with "Initiated" status
             const orderPayload = {
                 softwareId: activePaySoftware.id,
                 softwareName: activePaySoftware.name,
@@ -1466,7 +1552,7 @@
                 buyerName: name,
                 buyerPhone: phone,
                 buyerEmail: email,
-                status: "Initiated", // Initiated lead saved before pay
+                status: "Initiated",
                 timestamp: Date.now(),
                 orderDate: new Date().toISOString()
             };
@@ -1504,7 +1590,6 @@
         }
 
         function cancelActivePaymentOrder() {
-            // Buyer cancelled at QR step - record as Cancelled Lead
             if (currentActiveOrderId && db) {
                 db.collection("store_orders").doc(currentActiveOrderId).update({
                     status: "Cancelled",
@@ -1525,7 +1610,6 @@
             const phone = document.getElementById("buyerPhoneInput").value.trim() || "N/A";
             const email = document.getElementById("buyerEmailInput").value.trim() || "N/A";
 
-            // Update status to Paid / Awaiting Key
             if (currentActiveOrderId && db) {
                 db.collection("store_orders").doc(currentActiveOrderId).update({
                     status: "Paid",
@@ -1540,7 +1624,7 @@
                 `👤 Name: ${name}\n` +
                 `📞 Phone: ${phone}\n` +
                 `📧 Gmail: ${email}\n\n` +
-                `Payment screenshot attach kar raha hoon. Please meri License Key provide karein!`
+                `Payment screenshot attach kar raha hoon. Please meri Single-User License Key provide karein!`
             );
             window.open(`https://wa.me/${waTarget}?text=${msg}`, '_blank');
         }
@@ -1634,16 +1718,17 @@
                 key: generatedKey,
                 validityDays: valDays || 0,
                 revoked: false,
+                boundDeviceId: null,
+                boundAt: null,
                 createdAt: Date.now()
             });
 
-            // Update software buyerKeys and mark order as Paid with Issued Key
             db.collection("store_softwares").doc(softwareId).update({ buyerKeys: nextKeys }).then(() => {
                 db.collection("store_orders").doc(orderId).update({
                     status: "Paid",
                     issuedKey: generatedKey
                 }).then(() => {
-                    alert(`🎉 Key "${generatedKey}" generated for ${buyerName}! Ab aap WhatsApp par bhej sakte hain.`);
+                    alert(`🎉 Single-User Key "${generatedKey}" generated for ${buyerName}! Pehli baar jis device par daalega usi pe lock ho jayegi.`);
                 });
             });
         }
@@ -1653,14 +1738,14 @@
             db.collection("store_orders").doc(orderId).delete();
         }
 
-        /* 2.3 BUYER KEYS MANAGER */
+        /* 2.3 BUYER KEYS MANAGER (WITH DEVICE LOCK & RESET) */
         function openBuyerKeysModal(swId) {
             const sw = globalStoreSoftwares.find(x => x.id === swId);
             if (!sw) return;
             activeKeysSoftwareId = swId;
 
             document.getElementById("buyerKeysModalTitle").textContent = `🔑 Buyer Keys — ${sw.name}`;
-            document.getElementById("buyerKeysSubtitle").textContent = `Master Key: ${sw.licenseKey || "None"} • Default: ${formatValidityLabel(sw.validityDays || 0)}`;
+            document.getElementById("buyerKeysSubtitle").textContent = `Master Key: ${sw.licenseKey || "None"} • Default: ${formatValidityLabel(sw.validityDays || 0)} • 1 Key = 1 User/Device`;
             document.getElementById("newBuyerNameInput").value = "";
             document.getElementById("newBuyerDaysInput").value = String(parseInt(sw.validityDays || 0, 10));
             document.getElementById("newBuyerKeyInput").value = "";
@@ -1675,7 +1760,7 @@
 
             const keys = Array.isArray(sw.buyerKeys) ? sw.buyerKeys : [];
             if (keys.length === 0) {
-                box.innerHTML = `<div style="text-align:center; padding:22px; color:var(--text-gray); border:1px dashed var(--border); border-radius:8px; font-size:12px;">Is software ke liye koi alag buyer key abhi generate nahi hui hai.</div>`;
+                box.innerHTML = `<div style="text-align:center; padding:22px; color:var(--text-gray); border:1px dashed var(--border); border-radius:8px; font-size:12px;">Is software ke liye koi buyer key abhi generate nahi hui hai.</div>`;
                 return;
             }
 
@@ -1685,18 +1770,25 @@
                     ? `<span style="font-size:10px; color:#ff6b6b; border:1px solid rgba(239,68,68,0.4); padding:2px 7px; border-radius:10px;">Revoked</span>`
                     : `<span style="font-size:10px; color:var(--accent-green); border:1px solid rgba(37,211,102,0.4); padding:2px 7px; border-radius:10px;">Active</span>`;
 
+                const lockBadge = item.boundDeviceId
+                    ? `<span class="lock-pill-bound" title="Device: ${item.boundDeviceId}">🔒 Locked to 1 Device</span>`
+                    : `<span class="lock-pill-free">🟢 Unused (Ready for 1st User)</span>`;
+
                 return `
                     <div class="buyer-key-row">
                         <div>
                             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                                 <b style="color:#fff; font-size:13px;">${item.buyer || "Buyer"}</b>
                                 ${statusBadge}
+                                ${lockBadge}
                                 <span class="validity-pill">${formatValidityLabel(days)}</span>
                             </div>
                             <div style="font-family:monospace; font-size:12.5px; color:var(--gold-light); margin-top:3px;">Key: ${item.key}</div>
+                            ${item.boundDeviceId ? `<div style="font-size:10.5px; color:var(--text-gray); margin-top:2px;">Device ID: ${item.boundDeviceId}</div>` : ''}
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                             <button type="button" class="btn btn-dark" style="font-size:10.5px; padding:4px 8px;" onclick="copyBuyerKeyText('${item.key}')">📋 Copy</button>
+                            ${item.boundDeviceId ? `<button type="button" class="btn btn-gold" style="font-size:10.5px; padding:4px 8px;" onclick="resetBuyerKeyDeviceLock('${sw.id}', ${idx})">🔓 Reset Lock</button>` : ''}
                             <button type="button" class="btn btn-dark" style="font-size:10.5px; padding:4px 8px;" onclick="toggleRevokeBuyerKey('${sw.id}', ${idx})">${item.revoked ? 'Activate' : 'Revoke'}</button>
                             <button type="button" class="btn btn-red" style="font-size:10.5px; padding:4px 8px;" onclick="deleteBuyerKeyEntry('${sw.id}', ${idx})">🗑️</button>
                         </div>
@@ -1724,13 +1816,29 @@
                 key: keyVal,
                 validityDays: days,
                 revoked: false,
+                boundDeviceId: null,
+                boundAt: null,
                 createdAt: Date.now()
             });
 
             db.collection("store_softwares").doc(sw.id).update({ buyerKeys: nextKeys }).then(() => {
                 document.getElementById("newBuyerNameInput").value = "";
                 document.getElementById("newBuyerKeyInput").value = "";
-                alert(`Key "${keyVal}" generated for ${buyer}!`);
+                alert(`Single-User Key "${keyVal}" generated for ${buyer}!`);
+            });
+        }
+
+        function resetBuyerKeyDeviceLock(swId, idx) {
+            if (!confirm("Kya aap is key ka device lock reset karna chahte hain? Reset karne ke baad yeh naye device par lock ho jayegi.") || !db) return;
+            const sw = globalStoreSoftwares.find(x => x.id === swId);
+            if (!sw || !Array.isArray(sw.buyerKeys) || !sw.buyerKeys[idx]) return;
+            const nextKeys = [...sw.buyerKeys];
+            nextKeys[idx] = Object.assign({}, nextKeys[idx], {
+                boundDeviceId: null,
+                boundAt: null
+            });
+            db.collection("store_softwares").doc(swId).update({ buyerKeys: nextKeys }).then(() => {
+                alert("🔓 Device lock reset ho gaya!");
             });
         }
 
@@ -1805,7 +1913,7 @@
             document.getElementById("swCategorySelect").value = "HTML Tool";
             document.getElementById("swDescInput").value = "";
             document.getElementById("swLinkUrlInput").value = "";
-            document.getElementById("swLicenseKeyInput").value = "DHT-" + Math.floor(1000 + Math.random() * 9000);
+            document.getElementById("swLicenseKeyInput").value = "DHT-M-" + Math.floor(1000 + Math.random() * 9000);
             document.getElementById("swHtmlFileName").textContent = "";
             uploadedSoftwareHtmlText = "";
             currentSwThumbBase64 = DEFAULT_SW_THUMB;
@@ -1851,10 +1959,12 @@
                 category: document.getElementById("swCategorySelect").value,
                 desc: document.getElementById("swDescInput").value.trim(),
                 linkUrl: document.getElementById("swLinkUrlInput").value.trim(),
-                licenseKey: document.getElementById("swLicenseKeyInput").value.trim() || ("DHT-" + Math.floor(1000 + Math.random() * 9000)),
+                licenseKey: document.getElementById("swLicenseKeyInput").value.trim() || ("DHT-M-" + Math.floor(1000 + Math.random() * 9000)),
                 thumb: currentSwThumbBase64 || DEFAULT_SW_THUMB,
                 htmlData: uploadedSoftwareHtmlText,
-                buyerKeys: existingSw && Array.isArray(existingSw.buyerKeys) ? existingSw.buyerKeys : []
+                buyerKeys: existingSw && Array.isArray(existingSw.buyerKeys) ? existingSw.buyerKeys : [],
+                masterBoundDeviceId: existingSw ? (existingSw.masterBoundDeviceId || null) : null,
+                masterBoundAt: existingSw ? (existingSw.masterBoundAt || null) : null
             };
 
             if (db) {
@@ -1905,7 +2015,7 @@
             const candidateKeys = [];
             if (Array.isArray(sw.buyerKeys)) {
                 sw.buyerKeys.forEach(k => {
-                    if (k && !k.revoked && k.key) {
+                    if (k && !k.revoked && k.key && k.boundDeviceId === CURRENT_DEVICE_ID) {
                         candidateKeys.push({
                             key: String(k.key).trim().toUpperCase(),
                             days: parseInt(k.validityDays !== undefined ? k.validityDays : (sw.validityDays || 0), 10) || 0
@@ -1913,7 +2023,7 @@
                     }
                 });
             }
-            if (sw.licenseKey) {
+            if (sw.licenseKey && sw.masterBoundDeviceId === CURRENT_DEVICE_ID) {
                 candidateKeys.push({
                     key: String(sw.licenseKey).trim().toUpperCase(),
                     days: parseInt(sw.validityDays || 0, 10) || 0
@@ -1939,18 +2049,20 @@
             openModal("softwareKeyUnlockModal");
         }
 
-        function verifyAndLaunchSoftware() {
+        async function verifyAndLaunchSoftware() {
             if (!activePaySoftware) return;
             const entered = document.getElementById("softwareEnteredKeyInput").value.trim().toUpperCase();
-            const match = findMatchingKeyForSoftware(activePaySoftware, entered);
+            const result = await validateAndBindSoftwareKey(activePaySoftware, entered);
 
-            if (match) {
-                saveLocalLicense("DHT_UNLOCKED_" + activePaySoftware.id, match.matchedKey);
+            if (result.valid) {
+                if (!result.isAdminPin) {
+                    saveLocalLicense("DHT_UNLOCKED_" + activePaySoftware.id, result.matchedKey);
+                }
                 closeModal("softwareKeyUnlockModal");
-                alert(`🎉 License Key Verified (${match.buyerName})! (${formatValidityLabel(match.validityDays)})`);
+                alert(`🎉 Key Verified (${result.buyerName})! Ab yeh key is device par lock ho gayi hai.`);
                 openUnlockedSoftware(activePaySoftware);
             } else {
-                alert("Galat ya revoked License Key!");
+                alert(result.reason || "Galat License Key!");
             }
         }
 
