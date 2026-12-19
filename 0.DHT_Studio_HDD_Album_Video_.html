@@ -1,0 +1,2619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DHT Studio Suite (Final)</title>
+  <style>
+    /* ============================================================
+       GLOBAL RESET & MASTER NAVIGATION BAR
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: #0b0d11; color: #f2f4f8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", "Noto Sans Bengali", Arial, sans-serif;
+      font-size: 13px; -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #343946; border-radius: 99px; }
+
+    .master-nav {
+      position: sticky; top: 0; z-index: 500;
+      background: #0b0d11;
+      border-bottom: 1.5px solid #262b38;
+      padding: 10px 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+    .master-brand { display: flex; align-items: center; gap: 10px; }
+    .master-logo {
+      background: #f5a623; color: #0b0d11;
+      font-weight: 900; font-size: 14px; letter-spacing: 1px;
+      padding: 6px 12px; border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(245, 166, 35, 0.3);
+    }
+    .master-brand-title { font-size: 15px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px; }
+    .master-brand-sub { font-size: 10.5px; color: #94a3b8; margin-top: 1px; }
+    .master-switcher { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .master-btn {
+      border: 1px solid #262b38;
+      background: #14171f; color: #cbd5e1;
+      font-family: inherit; font-size: 12.5px; font-weight: 800;
+      padding: 8px 16px; border-radius: 9px;
+      cursor: pointer; transition: all 0.16s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+      white-space: nowrap;
+    }
+    .master-btn:hover { border-color: #f5a623; color: #f5a623; background: #1c202b; }
+    .master-btn.active {
+      background: #f5a623; border-color: #f5a623; color: #0b0d11;
+      box-shadow: 0 0 16px rgba(245, 166, 35, 0.28);
+    }
+
+    .dht-module { display: none; min-height: calc(100vh - 60px); }
+    .dht-module.active { display: block; }
+
+    /* ============================================================
+       MODULE 1: HDD MANAGE FINAL (#mod-hdd)
+    ============================================================ */
+    #mod-hdd {
+      --bg: #0e0f12; --panel: #16181d; --card: #1d2027; --card-hover: #252933;
+      --border: #23262e; --border-strong: #343946; --text: #f2f4f8; --muted: #9aa0ae;
+      --accent: #f5a623; --accent-hover: #ffbb45; --accent-soft: rgba(245, 166, 35, 0.14);
+      --green: #22c55e; --green-soft: rgba(34, 197, 94, 0.14);
+      --blue: #60a5fa; --blue-soft: rgba(96, 165, 250, 0.14);
+      --purple: #c084fc; --purple-soft: rgba(192, 132, 252, 0.14);
+      --red: #f87171; --red-soft: rgba(248, 113, 113, 0.14);
+      --radius-sm: 6px; --radius-md: 10px; --radius-lg: 12px;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      background: var(--bg); color: var(--text);
+    }
+    #mod-hdd .app { display: flex; flex-direction: column; min-height: calc(100vh - 60px); }
+    #mod-hdd .header {
+      background: rgba(22, 24, 29, 0.96); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; gap: 10px; flex-wrap: wrap;
+    }
+    #mod-hdd .brand { display: flex; align-items: center; gap: 10px; }
+    #mod-hdd .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, rgba(245,166,35,.25), rgba(245,166,35,.08));
+      border: 1px solid rgba(245,166,35,.45);
+      display: flex; align-items: center; justify-content: center; color: var(--accent);
+      font-weight: 800; font-size: 11px;
+    }
+    #mod-hdd .brand-text h1 { margin: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+    #mod-hdd .brand-text p { margin: 1px 0 0; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+    #mod-hdd .header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #mod-hdd .lang-pill {
+      display: inline-flex; background: var(--bg); border: 1px solid var(--border-strong);
+      border-radius: 99px; padding: 3px; gap: 2px;
+    }
+    #mod-hdd .lang-btn {
+      border: none; background: transparent; color: var(--muted); font-family: inherit;
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 99px; cursor: pointer;
+    }
+    #mod-hdd .lang-btn.active { background: var(--accent); color: #0e0f12; }
+    #mod-hdd .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      border: 1px solid var(--border-strong); background: var(--card); color: var(--text);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 6px 11px;
+      border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; transition: all .15s ease;
+      text-decoration: none;
+    }
+    #mod-hdd .btn:hover:not(:disabled) { background: var(--card-hover); border-color: #4b5266; }
+    #mod-hdd .btn-sm { padding: 4px 8px; font-size: 11px; }
+    #mod-hdd .btn-xs { padding: 3px 7px; font-size: 10.5px; }
+    #mod-hdd .btn-primary { background: var(--accent); border-color: var(--accent); color: #0e0f12; font-weight: 700; }
+    #mod-hdd .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    #mod-hdd .btn-green { background: var(--green); border-color: var(--green); color: #052e16; font-weight: 700; }
+    #mod-hdd .btn-blue { background: var(--blue-soft); border-color: rgba(96,165,250,.4); color: var(--blue); }
+    #mod-hdd .btn-danger { border-color: rgba(248,113,113,.35); color: var(--red); }
+    #mod-hdd .btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
+
+    #mod-hdd .search-strip {
+      background: #12141a; border-bottom: 1px solid var(--border);
+      padding: 12px 16px; display: flex; flex-direction: column; gap: 8px;
+    }
+    #mod-hdd .search-row {
+      max-width: 1400px; width: 100%; margin: 0 auto;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    #mod-hdd .search-box { flex: 1; min-width: 240px; position: relative; }
+    #mod-hdd .search-box input {
+      width: 100%; background: var(--bg); border: 1.5px solid var(--border-strong);
+      color: var(--text); font-family: inherit; font-size: 13px;
+      padding: 8px 36px 8px 34px; border-radius: var(--radius-md); outline: none;
+    }
+    #mod-hdd .search-box input:focus { border-color: var(--accent); }
+    #mod-hdd .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; pointer-events: none; }
+    #mod-hdd .search-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; display: none; }
+    #mod-hdd .filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #mod-hdd .filter-label { font-size: 10.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+    #mod-hdd .filter-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    #mod-hdd .chip {
+      border: 1px solid var(--border-strong); background: var(--bg); color: var(--muted);
+      font-family: inherit; font-size: 11px; font-weight: 700; padding: 5px 11px;
+      border-radius: 99px; cursor: pointer; transition: all .15s ease;
+    }
+    #mod-hdd .chip:hover { color: var(--text); }
+    #mod-hdd .chip.active { background: var(--accent); border-color: var(--accent); color: #0e0f12; }
+    #mod-hdd .chip.st-active { background: var(--blue); border-color: var(--blue); color: #081226; }
+
+    #mod-hdd .main {
+      max-width: 1400px; width: 100%; margin: 0 auto; padding: 16px;
+      display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start;
+    }
+    #mod-hdd .hdd-sidebar {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 12px;
+      display: flex; flex-direction: column; gap: 10px; position: sticky; top: 74px;
+    }
+    #mod-hdd .sidebar-head { display: flex; justify-content: space-between; align-items: center; }
+    #mod-hdd .sidebar-head h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+    #mod-hdd .hdd-list { display: flex; flex-direction: column; gap: 8px; }
+    #mod-hdd .hdd-item {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px; cursor: pointer; transition: all .15s ease;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #mod-hdd .hdd-item:hover { background: var(--card-hover); border-color: var(--border-strong); }
+    #mod-hdd .hdd-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    #mod-hdd .hdd-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    #mod-hdd .hdd-name { font-weight: 800; font-size: 13px; color: var(--text); }
+    #mod-hdd .hdd-item.active .hdd-name { color: var(--accent); }
+    #mod-hdd .hdd-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+    #mod-hdd .bar-track { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+    #mod-hdd .bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--accent)); transition: width .2s ease; }
+    #mod-hdd .bar-fill.warn { background: var(--red); }
+
+    #mod-hdd .content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    #mod-hdd .stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    #mod-hdd .stat-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 11px 13px; display: flex; flex-direction: column; gap: 3px;
+    }
+    #mod-hdd .stat-label { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    #mod-hdd .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    #mod-hdd .stat-val.gold { color: var(--accent); }
+    #mod-hdd .stat-val.green { color: var(--green); }
+    #mod-hdd .stat-val.red { color: var(--red); }
+
+    #mod-hdd .stat-card-dropdown { position: relative; cursor: pointer; }
+    #mod-hdd .stat-card-dropdown:hover { border-color: var(--accent); background: var(--card); }
+    #mod-hdd .studio-dropdown-panel {
+      display: none; position: absolute; top: calc(100% + 6px); left: 0;
+      min-width: 260px; max-width: 320px; max-height: 320px; overflow-y: auto;
+      background: var(--panel); border: 1.5px solid var(--accent);
+      border-radius: var(--radius-md); box-shadow: var(--shadow); z-index: 90; padding: 6px;
+    }
+    #mod-hdd .stat-card-dropdown:hover .studio-dropdown-panel,
+    #mod-hdd .stat-card-dropdown.open .studio-dropdown-panel { display: block; }
+    #mod-hdd .sd-title {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--muted); padding: 4px 8px 6px; border-bottom: 1px solid var(--border); margin-bottom: 4px; font-weight: 700;
+    }
+    #mod-hdd .sd-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 9px; border-radius: var(--radius-sm); cursor: pointer;
+    }
+    #mod-hdd .sd-item:hover { background: var(--accent-soft); }
+    #mod-hdd .sd-item-name { font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #mod-hdd .sd-item-meta { font-size: 10px; color: var(--accent); font-weight: 700; white-space: nowrap; }
+
+    #mod-hdd .content-bar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    #mod-hdd .breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+    #mod-hdd .bc-link { color: var(--accent); cursor: pointer; }
+    #mod-hdd .bc-link:hover { text-decoration: underline; }
+    #mod-hdd .bc-sep { color: var(--muted); }
+
+    #mod-hdd .studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 12px; }
+    #mod-hdd .studio-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      cursor: pointer; transition: all .15s ease;
+    }
+    #mod-hdd .studio-card:hover { border-color: var(--accent); background: var(--card); transform: translateY(-1px); }
+    #mod-hdd .studio-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    #mod-hdd .studio-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    #mod-hdd .studio-avatar {
+      width: 52px; height: 52px; flex-shrink: 0; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border-strong);
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; color: var(--muted);
+    }
+    #mod-hdd .studio-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: center center; }
+    #mod-hdd .studio-name { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--accent); word-break: break-word; }
+    #mod-hdd .studio-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    #mod-hdd .studio-stats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    #mod-hdd .pill-mini {
+      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+      background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+    }
+    #mod-hdd .pill-mini.due { background: var(--red-soft); border-color: rgba(248,113,113,.35); color: var(--red); }
+    #mod-hdd .pill-mini.paid { background: var(--green-soft); border-color: rgba(34,197,94,.35); color: var(--green); }
+    #mod-hdd .studio-foot {
+      margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+
+    #mod-hdd .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    #mod-hdd .project-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+      overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s ease;
+    }
+    #mod-hdd .project-card:hover { border-color: var(--border-strong); }
+    #mod-hdd .proj-thumb {
+      width: 100%; height: 145px; background: var(--bg); position: relative;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    #mod-hdd .proj-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: center center; }
+    #mod-hdd .proj-thumb-ph { font-size: 28px; opacity: 0.35; }
+    #mod-hdd .proj-size-badge {
+      position: absolute; bottom: 8px; right: 8px; z-index: 2;
+      background: rgba(14, 15, 18, 0.88); border: 1px solid var(--border-strong);
+      color: var(--accent); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
+    }
+    #mod-hdd .proj-hdd-badge {
+      position: absolute; top: 8px; left: 8px; z-index: 2;
+      background: rgba(14, 15, 18, 0.88); border: 1px solid rgba(245,166,35,.45);
+      color: var(--accent); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+    }
+    #mod-hdd .proj-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    #mod-hdd .proj-title { margin: 0; font-size: 14px; font-weight: 800; color: var(--text); }
+    #mod-hdd .proj-studio { font-size: 11px; color: var(--accent); font-weight: 700; }
+    #mod-hdd .proj-badges { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    #mod-hdd .badge {
+      display: inline-flex; padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 700;
+      border: 1px solid var(--border-strong); background: var(--bg); color: var(--muted);
+    }
+    #mod-hdd .badge.album { background: var(--blue-soft); color: var(--blue); border-color: rgba(96,165,250,.35); }
+    #mod-hdd .badge.video { background: var(--purple-soft); color: var(--purple); border-color: rgba(192,132,252,.35); }
+    #mod-hdd .badge.both  { background: var(--accent-soft); color: var(--accent); border-color: rgba(245,166,35,.4); }
+    #mod-hdd .badge.Pending   { background: var(--red-soft); color: var(--red); border-color: rgba(248,113,113,.35); }
+    #mod-hdd .badge.Working   { background: var(--accent-soft); color: var(--accent); border-color: rgba(245,166,35,.4); }
+    #mod-hdd .badge.Completed { background: var(--blue-soft); color: var(--blue); border-color: rgba(96,165,250,.35); }
+    #mod-hdd .badge.Delivered { background: var(--green-soft); color: var(--green); border-color: rgba(34,197,94,.4); }
+    #mod-hdd .proj-billing {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 6px 8px; font-size: 10.5px; text-align: center;
+    }
+    #mod-hdd .proj-billing span { color: var(--muted); display: block; font-size: 9.5px; }
+    #mod-hdd .proj-billing strong { font-variant-numeric: tabular-nums; }
+    #mod-hdd .proj-billing .bal-due { color: var(--red); }
+    #mod-hdd .proj-billing .bal-ok { color: var(--green); }
+    #mod-hdd .proj-note { font-size: 11px; color: var(--muted); line-height: 1.35; }
+    #mod-hdd .proj-foot {
+      margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted);
+    }
+    #mod-hdd .empty-state {
+      grid-column: 1 / -1; text-align: center; padding: 40px 16px;
+      background: var(--panel); border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md); color: var(--muted);
+    }
+
+    #mod-hdd .modal-backdrop {
+      position: fixed; inset: 0; z-index: 600; background: rgba(0,0,0,.78);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    #mod-hdd .modal-backdrop.open { display: flex; }
+    #mod-hdd .modal {
+      width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow);
+    }
+    #mod-hdd .modal-head {
+      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 14px;
+    }
+    #mod-hdd .modal-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+    #mod-hdd .modal-foot {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+    }
+    #mod-hdd .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #mod-hdd .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    #mod-hdd .field { display: flex; flex-direction: column; gap: 4px; }
+    #mod-hdd .field label { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    #mod-hdd .field input[type="text"], #mod-hdd .field input[type="number"], #mod-hdd .field input[type="date"], #mod-hdd .field select, #mod-hdd .field textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+      font-family: inherit; font-size: 12px; padding: 7px 9px; border-radius: var(--radius-sm); outline: none;
+    }
+    #mod-hdd .field input:focus, #mod-hdd .field select:focus, #mod-hdd .field textarea:focus { border-color: var(--accent); }
+    #mod-hdd .field input[readonly] { opacity: 0.85; font-weight: 700; }
+    #mod-hdd .photo-box-wrap {
+      display: flex; flex-direction: column; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); padding: 10px;
+    }
+    #mod-hdd .studio-photo-row { display: flex; align-items: center; gap: 12px; }
+    #mod-hdd .studio-preview {
+      width: 82px; height: 82px; flex-shrink: 0; border-radius: 10px;
+      border: 1px dashed var(--border-strong); background: var(--panel);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; cursor: pointer; color: var(--muted); font-size: 11px; text-align: center;
+    }
+    #mod-hdd .studio-preview img { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; }
+    #mod-hdd .thumb-preview {
+      width: 100%; height: 130px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
+      background: var(--panel); display: flex; align-items: center; justify-content: center; overflow: hidden;
+      cursor: pointer; color: var(--muted); font-size: 11.5px;
+    }
+    #mod-hdd .thumb-preview img { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; }
+    #mod-hdd .photo-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    #mod-hdd .kb-badge {
+      font-size: 10px; font-weight: 700; color: var(--green);
+      background: var(--green-soft); border: 1px solid rgba(34,197,94,.35);
+      padding: 2px 7px; border-radius: 99px;
+    }
+    #mod-hdd .adjust-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+      padding-top: 6px; border-top: 1px solid var(--border);
+    }
+    #mod-hdd .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    #mod-hdd .slider-item span { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; font-weight: 600; }
+    #mod-hdd .slider-item input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; }
+    #mod-hdd #hdd_printReport { display: none; }
+    #mod-hdd .toast-wrap { position: fixed; bottom: 18px; right: 18px; z-index: 700; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+    #mod-hdd .toast {
+      background: #1f232c; border: 1px solid var(--accent); color: var(--text);
+      padding: 8px 14px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; box-shadow: var(--shadow);
+    }
+
+    @media (max-width: 1050px) { #mod-hdd .stats-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 900px) {
+      #mod-hdd .main { grid-template-columns: 1fr; }
+      #mod-hdd .hdd-sidebar { position: static; }
+      #mod-hdd .stats-row { grid-template-columns: 1fr 1fr; }
+      #mod-hdd .form-grid, #mod-hdd .form-grid-3 { grid-template-columns: 1fr; }
+      #mod-hdd .adjust-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ============================================================
+       MODULE 2: ALBUM DASHBOARD (#mod-album)
+       & MODULE 3: VIDEO MIXING DASHBOARD (#mod-video)
+    ============================================================ */
+    #mod-album, #mod-video {
+      --bg: #0b0f19; --panel: #151c2c; --card: #0f1523; --border: #2a3449;
+      --accent: #f59e0b; --accent-hover: #d97706; --text: #f8fafc; --muted: #94a3b8;
+      --success: #10b981; --danger: #ef4444; --info: #3b82f6; --purple: #a78bfa;
+      background-color: var(--bg); color: var(--text); padding: 16px;
+    }
+    #mod-album .header, #mod-video .header {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel); padding: 14px 20px; border-radius: 12px;
+      border: 1px solid var(--border); margin-bottom: 14px;
+      flex-wrap: wrap; gap: 12px; position: relative; z-index: 100;
+    }
+    #mod-album .brand, #mod-video .brand { display: flex; align-items: center; gap: 12px; }
+    #mod-album .brand-badge, #mod-video .brand-badge {
+      background: var(--accent); color: #000; font-weight: 900;
+      padding: 6px 12px; border-radius: 8px; font-size: 15px; letter-spacing: 1px;
+    }
+    #mod-album .brand h1, #mod-video .brand h1 { margin: 0; font-size: 19px; letter-spacing: 0.5px; color: var(--text); }
+    #mod-album .header-actions, #mod-video .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    #mod-album .main-tabs, #mod-video .main-tabs { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    #mod-album .main-tab-btn, #mod-video .main-tab-btn {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 20px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; transition: 0.2s;
+    }
+    #mod-album .main-tab-btn:hover, #mod-video .main-tab-btn:hover { border-color: var(--accent); }
+    #mod-album .main-tab-btn.active, #mod-video .main-tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+    #mod-album .tab-view, #mod-video .tab-view { display: none; }
+    #mod-album .tab-view.active, #mod-video .tab-view.active { display: block; }
+
+    #mod-album .cm-dropdown, #mod-video .cm-dropdown { position: relative; display: inline-block; }
+    #mod-album .cm-drop-btn, #mod-video .cm-drop-btn {
+      background: #1e293b; color: var(--accent); border: 1px solid var(--accent);
+      padding: 8px 16px; border-radius: 8px; font-weight: 800; font-size: 13px;
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+    }
+    #mod-album .cm-drop-btn:hover, #mod-video .cm-drop-btn:hover { background: var(--accent); color: #000; }
+    #mod-album .cm-drop-content, #mod-video .cm-drop-content {
+      display: none; position: absolute; left: 0; top: 100%; margin-top: 6px;
+      background: var(--panel); border: 1px solid var(--accent); border-radius: 10px;
+      min-width: 260px; max-height: 360px; overflow-y: auto;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65); z-index: 999; padding: 6px;
+    }
+    #mod-album .cm-dropdown:hover .cm-drop-content, #mod-video .cm-dropdown:hover .cm-drop-content { display: block; }
+    #mod-album .cm-item, #mod-video .cm-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text);
+    }
+    #mod-album .cm-item:hover, #mod-video .cm-item:hover { background: var(--accent); color: #000; }
+    #mod-album .cm-item .cm-count, #mod-video .cm-item .cm-count {
+      background: rgba(255,255,255,0.12); padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700;
+    }
+    #mod-album .cm-item:hover .cm-count, #mod-video .cm-item:hover .cm-count { background: rgba(0,0,0,0.2); color: #000; }
+
+    #mod-album .cm-selected-bar, #mod-video .cm-selected-bar {
+      display: none; background: var(--panel); border: 1px solid var(--accent);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;
+    }
+    #mod-album .cm-selected-bar.active, #mod-video .cm-selected-bar.active { display: block; }
+    #mod-album .cm-selected-header, #mod-video .cm-selected-header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;
+    }
+    #mod-album .cm-selected-title, #mod-video .cm-selected-title { font-size: 15px; font-weight: 800; color: var(--accent); }
+    #mod-album .work-pills, #mod-video .work-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    #mod-album .work-pill, #mod-video .work-pill {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    #mod-album .work-pill:hover, #mod-video .work-pill:hover { border-color: var(--accent); color: var(--accent); }
+    #mod-album .work-pill.active, #mod-video .work-pill.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 800; }
+
+    #mod-album .stats-grid, #mod-video .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-bottom: 16px;
+    }
+    #mod-album .stat-card, #mod-video .stat-card {
+      background: var(--panel); border: 1px solid var(--border); padding: 14px; border-radius: 10px; text-align: center;
+    }
+    #mod-album .stat-card h3, #mod-video .stat-card h3 { margin: 0 0 4px 0; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    #mod-album .stat-card .num, #mod-video .stat-card .num { font-size: 24px; font-weight: 800; color: var(--accent); }
+
+    #mod-album .panel, #mod-video .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px;
+    }
+    #mod-album .panel-title, #mod-video .panel-title {
+      font-size: 16px; font-weight: 700; color: var(--accent); margin-bottom: 14px;
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    #mod-album .form-grid, #mod-video .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px;
+    }
+    #mod-album .form-group, #mod-video .form-group { display: flex; flex-direction: column; gap: 5px; }
+    #mod-album .form-group label, #mod-video .form-group label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    #mod-album input[type="text"], #mod-album input[type="number"], #mod-album input[type="date"], #mod-album select,
+    #mod-video input[type="text"], #mod-video input[type="number"], #mod-video input[type="date"], #mod-video select {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 9px 11px; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit;
+    }
+    #mod-album input:focus, #mod-album select:focus, #mod-video input:focus, #mod-video select:focus { border-color: var(--accent); }
+
+    #mod-album .section-sub, #mod-video .section-sub { font-size: 13px; font-weight: 700; color: var(--text); margin: 12px 0 8px 0; }
+    #mod-album .checklist-grid, #mod-video .checklist-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; margin-bottom: 14px;
+    }
+    #mod-album .check-item, #mod-video .check-item {
+      display: flex; align-items: center; gap: 10px; background: var(--card);
+      border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; cursor: pointer; user-select: none;
+    }
+    #mod-album .check-item:hover, #mod-video .check-item:hover { border-color: var(--accent); }
+    #mod-album .check-item input[type="checkbox"], #mod-video .check-item input[type="checkbox"] {
+      width: 17px; height: 17px; accent-color: var(--success); cursor: pointer;
+    }
+    #mod-album .check-item span, #mod-video .check-item span { font-size: 13px; font-weight: 600; }
+    #mod-album .check-item.checked, #mod-video .check-item.checked {
+      border-color: var(--success); background: rgba(16, 185, 129, 0.14); color: #34d399;
+    }
+
+    #mod-album .btn-row, #mod-video .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    #mod-album .btn, #mod-video .btn {
+      padding: 9px 16px; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit;
+    }
+    #mod-album .btn-primary, #mod-video .btn-primary { background: var(--accent); color: #000; }
+    #mod-album .btn-primary:hover, #mod-video .btn-primary:hover { background: var(--accent-hover); }
+    #mod-album .btn-secondary, #mod-video .btn-secondary { background: var(--border); color: var(--text); }
+    #mod-album .btn-success, #mod-video .btn-success { background: var(--success); color: #fff; }
+    #mod-album .btn-wa, #mod-video .btn-wa { background: #22c55e; color: #052e16; }
+    #mod-album .btn-wa:hover, #mod-video .btn-wa:hover { background: #16a34a; color: #fff; }
+    #mod-album .btn-danger, #mod-video .btn-danger { background: var(--danger); color: #fff; padding: 6px 10px; font-size: 12px; }
+    #mod-album .btn-small, #mod-video .btn-small { padding: 6px 10px; font-size: 12px; }
+
+    #mod-album .filter-bar, #mod-video .filter-bar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+    #mod-album .filter-bar input[type="text"], #mod-video .filter-bar input[type="text"] { flex: 1; min-width: 220px; }
+
+    #mod-album .table-wrap, #mod-video .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    #mod-album table, #mod-video table {
+      width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1500px; background: var(--card);
+    }
+    #mod-album th, #mod-album td, #mod-video th, #mod-video td {
+      padding: 8px 7px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+      text-align: left; vertical-align: middle;
+    }
+    #mod-album th, #mod-video th {
+      background: #1e293b; color: var(--accent); font-weight: 700; position: sticky; top: 0; white-space: nowrap;
+    }
+    #mod-album tr:hover td, #mod-video tr:hover td { background: rgba(255,255,255,0.02); }
+    #mod-album .tbl-chk, #mod-video .tbl-chk { width: 17px; height: 17px; accent-color: var(--success); cursor: pointer; display: block; margin: 0 auto; }
+    #mod-album .center, #mod-video .center { text-align: center; }
+    #mod-album .cm-link, #mod-video .cm-link { color: #60a5fa; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    #mod-album .badge, #mod-video .badge { display: inline-block; padding: 3px 7px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    #mod-album .b-ok, #mod-video .b-ok { background: rgba(16,185,129,0.2); color: #34d399; }
+    #mod-album .b-warn, #mod-video .b-warn { background: rgba(245,158,11,0.2); color: var(--accent); }
+    #mod-album .b-err, #mod-video .b-err { background: rgba(239,68,68,0.2); color: #f87171; }
+    #mod-album .b-info, #mod-video .b-info { background: rgba(59,130,246,0.2); color: #60a5fa; }
+
+    /* A4 PRINT STYLES */
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: #fff !important; color: #111827 !important; }
+      .master-nav { display: none !important; }
+      #mod-hdd.active .app, #mod-hdd.active .modal-backdrop, #mod-hdd.active .toast-wrap { display: none !important; }
+      #mod-hdd.active #hdd_printReport { display: block !important; width: 100%; }
+      #mod-hdd .pr-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111827; padding-bottom: 8px; margin-bottom: 14px; }
+      #mod-hdd .pr-title { margin: 0; font-size: 18px; font-weight: 800; }
+      #mod-hdd .pr-sub { font-size: 11px; color: #4b5563; margin-top: 2px; }
+      #mod-hdd .pr-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+      #mod-hdd .pr-box { border: 1px solid #d1d5db; padding: 8px; border-radius: 4px; }
+      #mod-hdd .pr-box span { display: block; font-size: 9.5px; color: #4b5563; }
+      #mod-hdd .pr-box strong { font-size: 13px; }
+      #mod-hdd .pr-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10.5px; }
+      #mod-hdd .pr-table th, #mod-hdd .pr-table td { border: 1px solid #d1d5db; padding: 5px 6px; text-align: left; }
+      #mod-hdd .pr-table th { background: #f3f4f6; font-weight: 700; }
+      #mod-hdd .pr-table td.num, #mod-hdd .pr-table th.num { text-align: right; }
+
+      #mod-album, #mod-video { background: #fff !important; color: #000 !important; padding: 0 !important; }
+      #mod-album .no-print, #mod-video .no-print,
+      #mod-album .header-actions, #mod-video .header-actions,
+      #mod-album .filter-bar, #mod-video .filter-bar,
+      #mod-album .cm-dropdown, #mod-video .cm-dropdown,
+      #mod-album .cm-selected-bar, #mod-video .cm-selected-bar,
+      #mod-album .main-tabs, #mod-video .main-tabs { display: none !important; }
+      #mod-album .panel, #mod-album .table-wrap, #mod-album table, #mod-album th, #mod-album td,
+      #mod-video .panel, #mod-video .table-wrap, #mod-video table, #mod-video th, #mod-video td {
+        border-color: #000 !important; background: #fff !important; color: #000 !important;
+      }
+      #mod-album th, #mod-video th { background: #eee !important; }
+      #mod-album table, #mod-video table { min-width: 100% !important; font-size: 9px !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PASSWORD PROTECTION LOCK OVERLAY -->
+  <style>
+    #dhtLockOverlay {
+      position: fixed; inset: 0; z-index: 999999;
+      background: #090b10;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #dhtLockOverlay.unlocked { display: none !important; }
+    .dht-lock-card {
+      width: 100%; max-width: 390px;
+      background: #14171f; border: 1.5px solid #2a3140;
+      border-radius: 16px; padding: 30px 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+    .dht-lock-badge {
+      display: inline-block; background: #f5a623; color: #090b10;
+      font-weight: 900; font-size: 16px; letter-spacing: 1.5px;
+      padding: 7px 16px; border-radius: 10px; margin-bottom: 14px;
+    }
+    .dht-lock-title {
+      margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #f8fafc;
+    }
+    .dht-lock-sub {
+      margin: 0 0 20px; font-size: 12.5px; color: #94a3b8; line-height: 1.45;
+    }
+    .dht-lock-input-wrap {
+      position: relative; margin-bottom: 12px;
+    }
+    .dht-lock-input {
+      width: 100%; background: #0b0d11; color: #f8fafc;
+      border: 1.5px solid #334155; border-radius: 10px;
+      padding: 12px 42px 12px 14px; font-size: 14px;
+      outline: none; text-align: center; letter-spacing: 1px;
+    }
+    .dht-lock-input:focus { border-color: #f5a623; }
+    .dht-lock-eye {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 15px;
+    }
+    .dht-lock-btn {
+      width: 100%; background: #f5a623; color: #090b10;
+      border: none; border-radius: 10px; padding: 12px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .dht-lock-btn:hover { background: #ffbb45; }
+    .dht-lock-err {
+      margin-top: 10px; font-size: 12px; font-weight: 700; color: #f87171; min-height: 16px;
+    }
+    .dht-lock-foot {
+      margin-top: 18px; font-size: 11px; color: #64748b;
+    }
+    body.dht-locked { overflow: hidden !important; }
+    body.dht-locked .master-nav,
+    body.dht-locked .dht-module { display: none !important; }
+    @media print { #dhtLockOverlay { display: none !important; } }
+  </style>
+  <div id="dhtLockOverlay">
+    <div class="dht-lock-card">
+      <div class="dht-lock-badge">DHT</div>
+      <h2 class="dht-lock-title">DHT Studio Suite</h2>
+      <p class="dht-lock-sub">HDD Manage • Album Dashboard • Video Mixing<br>Enter password to unlock</p>
+      <form id="dhtLockForm" autocomplete="off">
+        <div class="dht-lock-input-wrap">
+          <input type="password" id="dhtLockInput" class="dht-lock-input" placeholder="Enter Password" autofocus required />
+          <button type="button" id="dhtLockEye" class="dht-lock-eye" title="Show/Hide">👁</button>
+        </div>
+        <button type="submit" class="dht-lock-btn">🔓 Unlock Suite</button>
+      </form>
+      <div id="dhtLockErr" class="dht-lock-err"></div>
+      <div class="dht-lock-foot">dhtstudio.in • Protected Access</div>
+    </div>
+  </div>
+  <script>
+    (function() {
+      const PASS_HASH = "b7d2dd1d8fbeb396020fd1ccddf44022bb0387d815f9431f6ba27d7c3893db27";
+      const SESSION_KEY = "dht_suite_unlocked_v1";
+      const overlay = document.getElementById("dhtLockOverlay");
+      const input = document.getElementById("dhtLockInput");
+      const errEl = document.getElementById("dhtLockErr");
+      const eye = document.getElementById("dhtLockEye");
+
+      document.body.classList.add("dht-locked");
+
+      function unlock() {
+        document.body.classList.remove("dht-locked");
+        overlay.classList.add("unlocked");
+        try { sessionStorage.setItem(SESSION_KEY, "1"); } catch(_) {}
+      }
+
+      try {
+        if (sessionStorage.getItem(SESSION_KEY) === "1") {
+          unlock();
+        }
+      } catch(_) {}
+
+      eye.addEventListener("click", () => {
+        input.type = input.type === "password" ? "text" : "password";
+      });
+
+      async function sha256Hex(str) {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = new TextEncoder().encode(str);
+          const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+          return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+        return null;
+      }
+
+      document.getElementById("dhtLockForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const val = input.value;
+        errEl.textContent = "";
+        const h = await sha256Hex(val);
+        if (h === PASS_HASH) {
+          unlock();
+        } else {
+          errEl.textContent = "Wrong password! Try again.";
+          input.value = "";
+          input.focus();
+        }
+      });
+    })();
+  </script>
+
+
+  <!-- MASTER STICKY NAVIGATION BAR -->
+  <nav class="master-nav" role="navigation" aria-label="DHT Studio Suite Navigation">
+    <div class="master-brand">
+      <span class="master-logo">DHT</span>
+      <div>
+        <div class="master-brand-title">DHT STUDIO SUITE</div>
+        <div class="master-brand-sub">HDD Manage • Album Dashboard • Video Mixing</div>
+      </div>
+    </div>
+    <div class="master-switcher">
+      <button type="button" class="master-btn active" data-target="mod-hdd">💾 HDD Manage</button>
+      <button type="button" class="master-btn" data-target="mod-album">📖 Album Dashboard</button>
+      <button type="button" class="master-btn" data-target="mod-video">🎬 Video Mixing Dashboard</button>
+      <button type="button" class="master-btn" id="dhtRelockBtn" style="border-color:#f87171;color:#f87171;" title="Lock Suite">🔒 Lock</button>
+    </div>
+  </nav>
+
+  <!-- ============================================================
+       MODULE 1: HDD MANAGE FINAL (#mod-hdd)
+  ============================================================ -->
+  <div id="mod-hdd" class="dht-module active">
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <div class="brand-icon">HDD</div>
+          <div class="brand-text">
+            <h1 data-i18n="appTitle">DHT HDD &amp; Studio Data Manager</h1>
+            <p>HDD → Cameraman/Studio → Projects (Album / Video / Billing)</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <button type="button" class="btn btn-sm btn-green" id="hdd_btnCopyWA" data-i18n="btnWA">⧉ WA Summary</button>
+          <button type="button" class="btn btn-sm btn-blue" id="hdd_btnExportCsv" data-i18n="btnCsv">⤓ CSV / Excel</button>
+          <button type="button" class="btn btn-sm" id="hdd_btnPrintA4" data-i18n="btnPrint">🖨 A4 Print</button>
+          <button type="button" class="btn btn-sm" id="hdd_btnExportJson" data-i18n="btnExport" title="All-in-One Backup (HDD + Album + Video)">↓ All Backup</button>
+          <button type="button" class="btn btn-sm" id="hdd_btnImportJson" data-i18n="btnImport" title="Restore All-in-One Backup or Old HDD Backup">↑ Restore</button>
+          <input type="file" id="hdd_importFile" accept=".json" hidden />
+          <div class="lang-pill" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="hi">हिन्दी</button>
+            <button type="button" class="lang-btn" data-lang="bn">বাংলা</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="search-strip">
+        <div class="search-row">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="hdd_globalSearch" data-i18n-ph="searchPh" placeholder="Search Cameraman / Studio Name (e.g. M.K STUDIO) or Project across ALL HDDs..." />
+            <button type="button" class="search-clear" id="hdd_btnClearSearch" title="Clear">✕</button>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label" data-i18n="lblType">Type:</span>
+            <div class="filter-chips" id="hdd_typeChips">
+              <button type="button" class="chip active" data-type="all" data-i18n="fAll">All</button>
+              <button type="button" class="chip" data-type="Album Design" data-i18n="fAlbum">Album</button>
+              <button type="button" class="chip" data-type="Video Mixing" data-i18n="fVideo">Video</button>
+              <button type="button" class="chip" data-type="Both" data-i18n="fBoth">Both</button>
+            </div>
+          </div>
+        </div>
+        <div class="search-row">
+          <div class="filter-group">
+            <span class="filter-label" data-i18n="lblStatus">Status:</span>
+            <div class="filter-chips" id="hdd_statusChips">
+              <button type="button" class="chip st-active" data-status="all" data-i18n="fAll">All</button>
+              <button type="button" class="chip" data-status="Pending">Pending</button>
+              <button type="button" class="chip" data-status="Working">Working</button>
+              <button type="button" class="chip" data-status="Completed">Completed</button>
+              <button type="button" class="chip" data-status="Delivered">Delivered</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main class="main">
+        <aside class="hdd-sidebar">
+          <div class="sidebar-head">
+            <h2 data-i18n="secHdds">Hard Drives</h2>
+            <button type="button" class="btn btn-sm btn-primary" id="hdd_btnAddHdd" data-i18n="btnAddHdd">＋ HDD</button>
+          </div>
+          <div class="hdd-list" id="hdd_hddList"></div>
+        </aside>
+
+        <section class="content">
+          <div class="stats-row">
+            <div class="stat-card"><span class="stat-label" data-i18n="stHdds">Total HDDs</span><span class="stat-val" id="hdd_stHdds">0</span></div>
+            <div class="stat-card stat-card-dropdown" id="hdd_stStudiosCard" title="Hover or click to view all unique cameramen">
+              <span class="stat-label" data-i18n="stStudios">Cameramen / Studios</span>
+              <span class="stat-val" id="hdd_stStudios">0</span>
+              <div class="studio-dropdown-panel" id="hdd_studioDropdown"></div>
+            </div>
+            <div class="stat-card"><span class="stat-label" data-i18n="stProjects">Total Projects</span><span class="stat-val green" id="hdd_stProjects">0</span></div>
+            <div class="stat-card"><span class="stat-label" data-i18n="stUsed">Used / All / Baki GB</span><span class="stat-val gold" id="hdd_stUsed">0 GB</span><span style="font-size:10.5px;color:var(--muted);font-weight:600;" id="hdd_stCapFree">All: 0 GB • Baki: 0 GB</span></div>
+            <div class="stat-card"><span class="stat-label" data-i18n="stDue">Total Pending Due</span><span class="stat-val red" id="hdd_stDue">₹0</span></div>
+          </div>
+
+          <div class="content-bar">
+            <div class="breadcrumb" id="hdd_breadcrumb"></div>
+            <div id="hdd_barActions" style="display:flex; gap:7px; flex-wrap:wrap;"></div>
+          </div>
+
+          <div id="hdd_viewArea"></div>
+        </section>
+      </main>
+    </div>
+
+    <div id="hdd_printReport"></div>
+
+    <!-- MODAL: ADD/EDIT HDD -->
+    <div class="modal-backdrop" id="hdd_hddModal">
+      <div class="modal">
+        <div class="modal-head">
+          <span id="hdd_hmTitle">Add Hard Drive</span>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_hddModal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="field"><label>HDD Name</label><input type="text" id="hdd_hmName" placeholder="DHT HDD 4" /></div>
+          <div class="form-grid">
+            <div class="field"><label>Capacity (GB)</label><input type="number" id="hdd_hmCap" value="2000" min="100" step="100" /></div>
+            <div class="field"><label>Note / Location</label><input type="text" id="hdd_hmNote" placeholder="Studio Rack / Safe" /></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-sm btn-danger" id="hdd_hmDelete" style="margin-right:auto; display:none;">Delete HDD</button>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_hddModal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" id="hdd_hmSave">Save HDD</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD/EDIT CAMERAMAN / STUDIO -->
+    <div class="modal-backdrop" id="hdd_studioModal">
+      <div class="modal">
+        <div class="modal-head">
+          <span id="hdd_smTitle">Add Cameraman / Studio</span>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_studioModal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>
+              <span>Studio / Cameraman Photo (Auto-Compressed)</span>
+              <span class="kb-badge" id="hdd_smKbBadge" style="display:none;">0 KB</span>
+            </label>
+            <div class="photo-box-wrap">
+              <div class="studio-photo-row">
+                <div class="studio-preview" id="hdd_smPhotoBox" title="Click to upload photo">
+                  <span id="hdd_smPhotoText">📷<br>Photo</span>
+                  <img id="hdd_smPhotoImg" style="display:none;" alt="Studio Photo" />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px; flex:1;">
+                  <div class="photo-actions">
+                    <button type="button" class="btn btn-sm btn-primary" id="hdd_smBtnUpload">📁 Upload Photo</button>
+                    <button type="button" class="btn btn-sm btn-danger" id="hdd_smBtnRemove" style="display:none;">🗑 Remove</button>
+                    <button type="button" class="btn btn-sm" id="hdd_smBtnResetAdj" style="display:none;">↺ Reset</button>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--muted);">Auto-compressed under ~25 KB for fast offline saving.</div>
+                </div>
+              </div>
+              <input type="file" id="hdd_smPhotoInput" accept="image/*" hidden />
+              <div class="adjust-grid" id="hdd_smAdjPanel" style="display:none;">
+                <div class="slider-item"><span>Zoom <strong id="hdd_smZoomVal">100%</strong></span><input type="range" id="hdd_smZoom" min="100" max="250" value="100" /></div>
+                <div class="slider-item"><span>Left / Right <strong id="hdd_smXVal">50%</strong></span><input type="range" id="hdd_smPosX" min="0" max="100" value="50" /></div>
+                <div class="slider-item"><span>Up / Down <strong id="hdd_smYVal">50%</strong></span><input type="range" id="hdd_smPosY" min="0" max="100" value="50" /></div>
+              </div>
+            </div>
+          </div>
+          <div class="field"><label>Cameraman / Studio Name</label><input type="text" id="hdd_smName" placeholder="e.g. M.K STUDIO" /></div>
+          <div class="field"><label>Phone Number (For WhatsApp)</label><input type="text" id="hdd_smPhone" placeholder="e.g. 9876543210" /></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-sm btn-danger" id="hdd_smDelete" style="margin-right:auto; display:none;">Delete Studio</button>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_studioModal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" id="hdd_smSave">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD/EDIT PROJECT -->
+    <div class="modal-backdrop" id="hdd_projModal">
+      <div class="modal">
+        <div class="modal-head">
+          <span id="hdd_pmTitle">Add Project</span>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_projModal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>
+              <span>Thumbnail Photo (Auto-Compressed)</span>
+              <span class="kb-badge" id="hdd_pmKbBadge" style="display:none;">0 KB</span>
+            </label>
+            <div class="photo-box-wrap">
+              <div class="thumb-preview" id="hdd_pmThumbBox">
+                <span id="hdd_pmThumbText">📷 Click to select thumbnail image</span>
+                <img id="hdd_pmThumbImg" style="display:none;" alt="Preview" />
+              </div>
+              <div class="photo-actions">
+                <button type="button" class="btn btn-sm btn-primary" id="hdd_pmBtnUpload">📁 Upload Thumbnail</button>
+                <button type="button" class="btn btn-sm btn-danger" id="hdd_pmBtnRemove" style="display:none;">🗑 Remove</button>
+                <button type="button" class="btn btn-sm" id="hdd_pmBtnResetAdj" style="display:none;">↺ Reset</button>
+                <span style="font-size:10px; color:var(--muted); margin-left:auto;">Auto &le; ~35 KB</span>
+              </div>
+              <input type="file" id="hdd_pmThumbInput" accept="image/*" hidden />
+              <div class="adjust-grid" id="hdd_pmAdjPanel" style="display:none;">
+                <div class="slider-item"><span>Zoom <strong id="hdd_pmZoomVal">100%</strong></span><input type="range" id="hdd_pmZoom" min="100" max="250" value="100" /></div>
+                <div class="slider-item"><span>Left / Right <strong id="hdd_pmXVal">50%</strong></span><input type="range" id="hdd_pmPosX" min="0" max="100" value="50" /></div>
+                <div class="slider-item"><span>Up / Down <strong id="hdd_pmYVal">50%</strong></span><input type="range" id="hdd_pmPosY" min="0" max="100" value="50" /></div>
+              </div>
+            </div>
+          </div>
+          <div class="field"><label>Project / Couple Name</label><input type="text" id="hdd_pmName" placeholder="e.g. Raj & Shital" /></div>
+          <div class="form-grid">
+            <div class="field"><label>Data Size (GB)</label><input type="number" id="hdd_pmSize" value="45" min="0" step="0.5" /></div>
+            <div class="field"><label>Work Type</label>
+              <select id="hdd_pmType">
+                <option value="Album Design">Album Design</option>
+                <option value="Video Mixing">Video Mixing</option>
+                <option value="Both">Both (Album + Video)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>Status</label>
+              <select id="hdd_pmStatus">
+                <option value="Pending">Pending</option>
+                <option value="Working">Working</option>
+                <option value="Completed">Completed</option>
+                <option value="Delivered">Delivered</option>
+              </select>
+            </div>
+            <div class="field"><label>Backup Date</label><input type="date" id="hdd_pmDate" /></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label>Total Amount (₹)</label><input type="number" id="hdd_pmTotalAmt" value="0" min="0" step="50" /></div>
+            <div class="field"><label>Paid Amount (₹)</label><input type="number" id="hdd_pmPaidAmt" value="0" min="0" step="50" /></div>
+            <div class="field"><label>Balance Due (₹)</label><input type="text" id="hdd_pmBalAmt" value="₹0" readonly /></div>
+          </div>
+          <div class="field"><label>Notes (Optional)</label><textarea id="hdd_pmNote" rows="2" placeholder="e.g. Raw + Edited, Only Album PSD..."></textarea></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-sm btn-danger" id="hdd_pmDelete" style="margin-right:auto; display:none;">Delete</button>
+          <button type="button" class="btn btn-sm btn-blue" id="hdd_pmMoveOpen" style="display:none;">⇄ Move / Copy</button>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_projModal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" id="hdd_pmSave">Save Project</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: MOVE / COPY PROJECT -->
+    <div class="modal-backdrop" id="hdd_moveModal">
+      <div class="modal" style="max-width:420px;">
+        <div class="modal-head">
+          <span>Move / Copy Project</span>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_moveModal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:12px; color:var(--muted);">Project: <strong style="color:var(--accent);" id="hdd_mvProjName"></strong></div>
+          <div class="field"><label>Target Hard Drive (HDD)</label><select id="hdd_mvTargetHdd"></select></div>
+          <div class="field">
+            <label>Target Cameraman / Studio</label>
+            <select id="hdd_mvTargetStudio"></select>
+            <span style="font-size:10.5px; color:var(--muted);">If selected HDD has no studios, current studio name will be created automatically.</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_moveModal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-blue" id="hdd_mvBtnCopy">⧉ Copy (Duplicate)</button>
+          <button type="button" class="btn btn-sm btn-primary" id="hdd_mvBtnMove">⇄ Move Here</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: WHATSAPP PROJECT CARD SHARE -->
+    <div class="modal-backdrop" id="hdd_shareModal">
+      <div class="modal" style="max-width:460px;">
+        <div class="modal-head">
+          <span>💬 WhatsApp Project Card Share</span>
+          <button type="button" class="btn btn-sm" data-hdd-close="hdd_shareModal">✕</button>
+        </div>
+        <div class="modal-body" style="align-items:center;">
+          <img id="hdd_shCardPreview" alt="Share Card" style="width:100%; max-height:360px; object-fit:contain; border-radius:10px; border:1px solid var(--border-strong); background:#0e0f12;" />
+          <div class="field" style="width:100%;">
+            <label><span>WhatsApp Notice Message</span><button type="button" class="btn btn-xs" id="hdd_shBtnCopyMsg">⧉ Copy Text</button></label>
+            <textarea id="hdd_shMsgText" rows="5" style="font-size:11.5px; line-height:1.4;"></textarea>
+          </div>
+          <div style="font-size:10.5px; color:var(--muted); text-align:center;">
+            PC par WhatsApp Web mein <strong>Copy Photo</strong> karke seedha <strong>Ctrl+V</strong> paste karein, ya mobile par seedha <strong>Direct Share</strong> dabayein.
+          </div>
+        </div>
+        <div class="modal-foot" style="justify-content:center;">
+          <button type="button" class="btn btn-sm btn-blue" id="hdd_shBtnCopyImg">📋 Copy Photo</button>
+          <button type="button" class="btn btn-sm" id="hdd_shBtnDownload">↓ Save PNG</button>
+          <button type="button" class="btn btn-sm btn-primary" id="hdd_shBtnWebShare" style="display:none;">↗ Direct Share</button>
+          <a id="hdd_shBtnOpenWA" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-green">💬 Open WhatsApp</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-wrap" id="hdd_toastWrap"></div>
+  </div>
+
+  <!-- ============================================================
+       MODULE 2: ALBUM DASHBOARD (#mod-album)
+  ============================================================ -->
+  <div id="mod-album" class="dht-module">
+    <div class="header">
+      <div class="brand">
+        <span class="brand-badge">DHT</span>
+        <div>
+          <h1>DHT ALBUM DESIGN DASHBOARD</h1>
+          <div style="font-size:12px; color:var(--muted);">Album Design, Payment, Page Diff, Daily Work &amp; Cameraman Tracker</div>
+        </div>
+      </div>
+      <div class="header-actions no-print">
+        <div class="cm-dropdown">
+          <button class="cm-drop-btn" type="button">CAMERAMAN LIST ▾ (<span id="alb_cmUniqueCount">0</span>)</button>
+          <div class="cm-drop-content" id="alb_cmHoverList">
+            <div style="padding:10px; font-size:12px; color:var(--muted); text-align:center;">Abhi koi cameraman nahi hai</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-success btn-small" id="alb_btnExport">Export CSV / Excel</button>
+        <button type="button" class="btn btn-secondary btn-small" onclick="window.print()">Print Report</button>
+      </div>
+    </div>
+
+    <div class="main-tabs no-print">
+      <button type="button" class="main-tab-btn active" data-alb-tab="alb_mainTab">MAIN DASHBOARD</button>
+      <button type="button" class="main-tab-btn" data-alb-tab="alb_dailyTab">DAILY WORK DASHBOARD</button>
+    </div>
+
+    <div class="cm-selected-bar no-print" id="alb_cmSelectedBar">
+      <div class="cm-selected-header">
+        <div class="cm-selected-title" id="alb_cmSelectedTitle">Cameraman: -</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-wa btn-small" id="alb_btnShareWA">WhatsApp Share (All Work)</button>
+          <button type="button" class="btn btn-secondary btn-small" id="alb_btnCopySum">Copy Summary</button>
+          <button type="button" class="btn btn-danger btn-small" id="alb_btnClearCM">Show All</button>
+        </div>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Is cameraman ke diye hue saare Work Names (kisi par click karein aur uska list dekhein):</div>
+      <div class="work-pills" id="alb_cmWorkPills"></div>
+    </div>
+
+    <div id="alb_mainTab" class="tab-view active">
+      <div class="stats-grid">
+        <div class="stat-card"><h3>Total Albums</h3><div class="num" id="alb_stTotal">0</div></div>
+        <div class="stat-card"><h3>Photo Retouch</h3><div class="num" id="alb_stRetouch" style="color:#a78bfa;">0</div></div>
+        <div class="stat-card"><h3>Work Ongoing</h3><div class="num" id="alb_stWork" style="color:#60a5fa;">0</div></div>
+        <div class="stat-card"><h3>Completed</h3><div class="num" id="alb_stComplete" style="color:#34d399;">0</div></div>
+        <div class="stat-card"><h3>Total Payment Paid</h3><div class="num" id="alb_stPaid" style="color:#34d399;">₹0</div></div>
+        <div class="stat-card"><h3>Total Due (Baki)</h3><div class="num" id="alb_stDue" style="color:#f87171;">₹0</div></div>
+      </div>
+
+      <div class="panel no-print">
+        <div class="panel-title"><span id="alb_formTitle">Naya Album Entry Karein</span></div>
+        <input type="hidden" id="alb_editId" value="">
+        <div class="form-grid">
+          <div class="form-group"><label>01 - Serial Number</label><input type="text" id="alb_f_serial" placeholder="Auto (e.g. 001)"></div>
+          <div class="form-group"><label>Entry Date (Daily Work)</label><input type="date" id="alb_f_entryDate"></div>
+          <div class="form-group">
+            <label>02 - Cameraman Name</label>
+            <input type="text" id="alb_f_cameraman" list="alb_cameramanSuggestions" placeholder="e.g. Raju Studio">
+            <datalist id="alb_cameramanSuggestions"></datalist>
+          </div>
+          <div class="form-group"><label>03 - Kya Name Se Work Dega</label><input type="text" id="alb_f_workName" placeholder="e.g. Wedding Album 40P"></div>
+          <div class="form-group"><label>04 - Bride &amp; Groom Name</label><input type="text" id="alb_f_couple" placeholder="e.g. Rohit &amp; Priya"></div>
+          <div class="form-group"><label>05 - Wedding Date</label><input type="date" id="alb_f_weddingDate"></div>
+          <div class="form-group">
+            <label>06 - Text Used (Language)</label>
+            <select id="alb_f_textLang">
+              <option value="Hindi">Hindi</option>
+              <option value="Bengali">Bengali</option>
+              <option value="English">English</option>
+              <option value="Both (Hindi + English)">Both (Hindi + English)</option>
+              <option value="Both (Bengali + English)">Both (Bengali + English)</option>
+              <option value="All (Hindi + Bengali + English)">All</option>
+            </select>
+          </div>
+          <div class="form-group"><label>07 - Design Price (₹)</label><input type="number" id="alb_f_price" placeholder="e.g. 3500"></div>
+          <div class="form-group"><label>Payment Kitna Diya (₹ Paid)</label><input type="number" id="alb_f_paid" placeholder="e.g. 2000"></div>
+          <div class="form-group"><label>Kitna Page Bola Tha</label><input type="number" id="alb_f_pagesPromised" placeholder="e.g. 40"></div>
+          <div class="form-group"><label>Actual Page (Zyada / Kam)</label><input type="number" id="alb_f_pagesActual" placeholder="e.g. 42"></div>
+          <div class="form-group">
+            <label>08 - Glossy / NTR</label>
+            <select id="alb_f_paper">
+              <option value="Glossy">Glossy</option>
+              <option value="NTR">NTR</option>
+              <option value="Matte">Matte</option>
+              <option value="Glossy + NTR">Glossy + NTR</option>
+            </select>
+          </div>
+          <div class="form-group"><label>09 - Cover (Sparkle / Aur Kuch)</label><input type="text" id="alb_f_cover" placeholder="e.g. Sparkle / Acrylic / Leather"></div>
+          <div class="form-group">
+            <label>14 - Party Feedback</label>
+            <select id="alb_f_feedback">
+              <option value="Waiting Review">Waiting Review</option>
+              <option value="Party Accha Hai">Party Accha Hai</option>
+              <option value="Correction Krna H">Correction Krna H</option>
+              <option value="Photo Add Krna H">Photo Add Krna H</option>
+              <option value="Name Change / Text Edit">Name Change / Text Edit</option>
+            </select>
+          </div>
+          <div class="form-group"><label>16 - Deliver Final Date</label><input type="date" id="alb_f_deliverDate"></div>
+        </div>
+        <div class="section-sub">Tick / Untik Status Options:</div>
+        <div class="checklist-grid">
+          <label class="check-item"><input type="checkbox" id="alb_c_retouch"> <span>Photo Retouch Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="alb_c_work"> <span>10 - Work Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="alb_c_complete"> <span>11 - Complete Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="alb_c_pdf"> <span>12 - PDF / Flipbook Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="alb_c_whatsapp"> <span>13 - WhatsApp Client Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="alb_c_print"> <span>15 - All Complete Print Mein Dijiye</span></label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="alb_btnSave">Save Album Entry</button>
+          <button type="button" class="btn btn-secondary" id="alb_btnReset">Clear Form</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span id="alb_tableHeading">All Album Records</span>
+          <span style="font-size:12px; color:var(--muted);" id="alb_showingCount"></span>
+        </div>
+        <div class="filter-bar no-print">
+          <input type="text" id="alb_searchInput" placeholder="Search Serial No, Cameraman, Work Name, Bride &amp; Groom...">
+          <select id="alb_filterFeedback">
+            <option value="ALL">All Feedback Status</option>
+            <option value="Waiting Review">Waiting Review</option>
+            <option value="Party Accha Hai">Party Accha Hai</option>
+            <option value="Correction Krna H">Correction Krna H</option>
+            <option value="Photo Add Krna H">Photo Add Krna H</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>01. S.No</th><th>Entry Date</th><th>02. Cameraman</th><th>03. Work Name</th>
+                <th>04. Bride &amp; Groom</th><th>05. Wedding</th><th>06. Text</th><th>07. Price</th>
+                <th>Paid / Due</th><th>Pages (Bola/Actual)</th><th>08. Paper</th><th>09. Cover</th>
+                <th class="center">Retouch</th><th class="center">10. Work</th><th class="center">11. Comp</th>
+                <th class="center">12. PDF</th><th class="center">13. WA</th><th>14. Feedback</th>
+                <th class="center">15. Print</th><th>16. Deliver</th><th class="no-print center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="alb_tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="alb_dailyTab" class="tab-view">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Daily Work Dashboard</span>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <label style="font-size:12px; color:var(--muted);">Date Chunein:</label>
+            <input type="date" id="alb_dailyDateInput">
+            <button type="button" class="btn btn-primary btn-small" id="alb_btnDailyToday">Aaj Ki Date</button>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><h3>Is Date Ke Works</h3><div class="num" id="alb_dTotal">0</div></div>
+          <div class="stat-card"><h3>Photo Retouch</h3><div class="num" id="alb_dRetouch" style="color:#a78bfa;">0</div></div>
+          <div class="stat-card"><h3>Work Running</h3><div class="num" id="alb_dWork" style="color:#60a5fa;">0</div></div>
+          <div class="stat-card"><h3>Completed</h3><div class="num" id="alb_dComplete" style="color:#34d399;">0</div></div>
+          <div class="stat-card"><h3>Print Bheja</h3><div class="num" id="alb_dPrint" style="color:#c084fc;">0</div></div>
+          <div class="stat-card"><h3>Is Date Ka Payment</h3><div class="num" id="alb_dPaid" style="color:#34d399;">₹0</div></div>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:1000px;">
+            <thead>
+              <tr>
+                <th>01. S.No</th><th>Cameraman</th><th>Work Name</th><th>Bride &amp; Groom</th>
+                <th>Pages (Diff)</th><th>Price / Paid / Due</th><th class="center">Retouch</th>
+                <th class="center">10. Work</th><th class="center">11. Comp</th><th class="center">12. PDF</th>
+                <th class="center">15. Print</th><th>Feedback</th><th class="no-print center">Share</th>
+              </tr>
+            </thead>
+            <tbody id="alb_dailyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODULE 3: VIDEO MIXING DASHBOARD (#mod-video)
+  ============================================================ -->
+  <div id="mod-video" class="dht-module">
+    <div class="header">
+      <div class="brand">
+        <span class="brand-badge">DHT</span>
+        <div>
+          <h1>DHT VIDEO MIXING DASHBOARD</h1>
+          <div style="font-size:12px; color:var(--muted);">Wedding Video Editing, Mixing, Payment, HDD &amp; Cameraman Tracker</div>
+        </div>
+      </div>
+      <div class="header-actions no-print">
+        <div class="cm-dropdown">
+          <button class="cm-drop-btn" type="button">CAMERAMAN LIST ▾ (<span id="vid_cmUniqueCount">0</span>)</button>
+          <div class="cm-drop-content" id="vid_cmHoverList">
+            <div style="padding:10px; font-size:12px; color:var(--muted); text-align:center;">Abhi koi cameraman nahi hai</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-success btn-small" id="vid_btnExport">Export CSV / Excel</button>
+        <button type="button" class="btn btn-secondary btn-small" onclick="window.print()">Print Report</button>
+      </div>
+    </div>
+
+    <div class="main-tabs no-print">
+      <button type="button" class="main-tab-btn active" data-vid-tab="vid_mainTab">MAIN DASHBOARD</button>
+      <button type="button" class="main-tab-btn" data-vid-tab="vid_dailyTab">DAILY WORK DASHBOARD</button>
+    </div>
+
+    <div class="cm-selected-bar no-print" id="vid_cmSelectedBar">
+      <div class="cm-selected-header">
+        <div class="cm-selected-title" id="vid_cmSelectedTitle">Cameraman: -</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-wa btn-small" id="vid_btnShareWA">WhatsApp Share (All Work)</button>
+          <button type="button" class="btn btn-secondary btn-small" id="vid_btnCopySum">Copy Summary</button>
+          <button type="button" class="btn btn-danger btn-small" id="vid_btnClearCM">Show All</button>
+        </div>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Is cameraman ke diye hue saare Video Work Names (kisi par click karein aur uska list dekhein):</div>
+      <div class="work-pills" id="vid_cmWorkPills"></div>
+    </div>
+
+    <div id="vid_mainTab" class="tab-view active">
+      <div class="stats-grid">
+        <div class="stat-card"><h3>Total Videos</h3><div class="num" id="vid_stTotal">0</div></div>
+        <div class="stat-card"><h3>Data Copy</h3><div class="num" id="vid_stCopy" style="color:#a78bfa;">0</div></div>
+        <div class="stat-card"><h3>Editing Running</h3><div class="num" id="vid_stEdit" style="color:#60a5fa;">0</div></div>
+        <div class="stat-card"><h3>Export Done</h3><div class="num" id="vid_stExport" style="color:#34d399;">0</div></div>
+        <div class="stat-card"><h3>Total Paid</h3><div class="num" id="vid_stPaid" style="color:#34d399;">₹0</div></div>
+        <div class="stat-card"><h3>Total Due (Baki)</h3><div class="num" id="vid_stDue" style="color:#f87171;">₹0</div></div>
+      </div>
+
+      <div class="panel no-print">
+        <div class="panel-title"><span id="vid_formTitle">Naya Video Mixing Entry Karein</span></div>
+        <input type="hidden" id="vid_editId" value="">
+        <div class="form-grid">
+          <div class="form-group"><label>01 - Serial Number</label><input type="text" id="vid_f_serial" placeholder="Auto (e.g. V001)"></div>
+          <div class="form-group"><label>Entry Date (Daily Work)</label><input type="date" id="vid_f_entryDate"></div>
+          <div class="form-group">
+            <label>02 - Cameraman Name</label>
+            <input type="text" id="vid_f_cameraman" list="vid_cameramanSuggestions" placeholder="e.g. Raju Studio">
+            <datalist id="vid_cameramanSuggestions"></datalist>
+          </div>
+          <div class="form-group"><label>03 - Work Name</label><input type="text" id="vid_f_workName" placeholder="e.g. Full Wedding Mix"></div>
+          <div class="form-group"><label>04 - Bride &amp; Groom Name</label><input type="text" id="vid_f_couple" placeholder="e.g. Rohit &amp; Priya"></div>
+          <div class="form-group"><label>05 - Wedding Date</label><input type="date" id="vid_f_weddingDate"></div>
+          <div class="form-group"><label>06 - HDD / Drive Number</label><input type="text" id="vid_f_hdd" placeholder="e.g. DHT HDD 12"></div>
+          <div class="form-group">
+            <label>07 - Video Type</label>
+            <select id="vid_f_videoType">
+              <option value="Full Wedding (Traditional)">Full Wedding (Traditional)</option>
+              <option value="Cinematic + Teaser">Cinematic + Teaser</option>
+              <option value="Traditional + Cinematic">Traditional + Cinematic</option>
+              <option value="Highlight / Reel">Highlight / Reel</option>
+              <option value="Haldi / Sangeet / Reception">Haldi / Sangeet / Reception</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>08 - Software Used</label>
+            <select id="vid_f_software">
+              <option value="EDIUS">EDIUS</option>
+              <option value="DaVinci Resolve">DaVinci Resolve</option>
+              <option value="Both (EDIUS + DaVinci)">Both (EDIUS + DaVinci)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Song Language (Hindi / Bengali / Both)</label>
+            <select id="vid_f_songLang">
+              <option value="Hindi">Hindi</option>
+              <option value="Bengali">Bengali</option>
+              <option value="Both (Hindi + Bengali)">Both (Hindi + Bengali)</option>
+            </select>
+          </div>
+          <div class="form-group"><label>09 - Mixing Price (₹)</label><input type="number" id="vid_f_price" placeholder="e.g. 5000"></div>
+          <div class="form-group"><label>10 - Payment Kitna Diya (₹ Paid)</label><input type="number" id="vid_f_paid" placeholder="e.g. 2500"></div>
+          <div class="form-group">
+            <label>11 - Party Feedback</label>
+            <select id="vid_f_feedback">
+              <option value="Waiting Review">Waiting Review</option>
+              <option value="Party Accha Hai">Party Accha Hai</option>
+              <option value="Song Change Krna H">Song Change Krna H</option>
+              <option value="Correction Krna H">Correction Krna H</option>
+              <option value="Title / Name Edit">Title / Name Edit</option>
+            </select>
+          </div>
+          <div class="form-group"><label>12 - Deliver Final Date</label><input type="date" id="vid_f_deliverDate"></div>
+        </div>
+        <div class="section-sub">Tick / Untik Video Mixing Workflow:</div>
+        <div class="checklist-grid">
+          <label class="check-item"><input type="checkbox" id="vid_c_copy"> <span>Data Copy / Backup Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="vid_c_song"> <span>Song Selection Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="vid_c_edit"> <span>Editing Running Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="vid_c_teaser"> <span>Highlight / Teaser Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="vid_c_export"> <span>Full Export / Render Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="vid_c_whatsapp"> <span>WhatsApp Preview Tik</span></label>
+          <label class="check-item"><input type="checkbox" id="vid_c_delivered"> <span>Final Delivered (PD/HDD)</span></label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="vid_btnSave">Save Video Entry</button>
+          <button type="button" class="btn btn-secondary" id="vid_btnReset">Clear Form</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span id="vid_tableHeading">All Video Mixing Records</span>
+          <span style="font-size:12px; color:var(--muted);" id="vid_showingCount"></span>
+        </div>
+        <div class="filter-bar no-print">
+          <input type="text" id="vid_searchInput" placeholder="Search Serial, Cameraman, Work Name, Bride &amp; Groom, HDD...">
+          <select id="vid_filterFeedback">
+            <option value="ALL">All Feedback Status</option>
+            <option value="Waiting Review">Waiting Review</option>
+            <option value="Party Accha Hai">Party Accha Hai</option>
+            <option value="Song Change Krna H">Song Change Krna H</option>
+            <option value="Correction Krna H">Correction Krna H</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>01. S.No</th><th>Entry Date</th><th>02. Cameraman</th><th>03. Work Name</th>
+                <th>04. Bride &amp; Groom</th><th>05. Wedding</th><th>06. HDD</th><th>07. Video Type</th>
+                <th>08. Software</th><th>Song Lang</th><th>09. Price</th><th>Paid / Due</th>
+                <th class="center">Copy</th><th class="center">Song</th><th class="center">Edit</th>
+                <th class="center">Teaser</th><th class="center">Export</th><th class="center">WA</th>
+                <th>11. Feedback</th><th class="center">Deliver</th><th>12. Del Date</th><th class="no-print center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="vid_tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="vid_dailyTab" class="tab-view">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Daily Video Mixing Work Dashboard</span>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <label style="font-size:12px; color:var(--muted);">Date Chunein:</label>
+            <input type="date" id="vid_dailyDateInput">
+            <button type="button" class="btn btn-primary btn-small" id="vid_btnDailyToday">Aaj Ki Date</button>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><h3>Is Date Ke Works</h3><div class="num" id="vid_dTotal">0</div></div>
+          <div class="stat-card"><h3>Data Copy</h3><div class="num" id="vid_dCopy" style="color:#a78bfa;">0</div></div>
+          <div class="stat-card"><h3>Editing Running</h3><div class="num" id="vid_dEdit" style="color:#60a5fa;">0</div></div>
+          <div class="stat-card"><h3>Export Done</h3><div class="num" id="vid_dExport" style="color:#34d399;">0</div></div>
+          <div class="stat-card"><h3>Delivered</h3><div class="num" id="vid_dDelivered" style="color:#c084fc;">0</div></div>
+          <div class="stat-card"><h3>Is Date Ka Payment</h3><div class="num" id="vid_dPaid" style="color:#34d399;">₹0</div></div>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:1050px;">
+            <thead>
+              <tr>
+                <th>01. S.No</th><th>Cameraman</th><th>Work Name</th><th>Bride &amp; Groom</th>
+                <th>HDD</th><th>Price / Paid / Due</th><th class="center">Copy</th>
+                <th class="center">Edit</th><th class="center">Teaser</th><th class="center">Export</th>
+                <th class="center">Deliver</th><th>Feedback</th><th class="no-print center">Share</th>
+              </tr>
+            </thead>
+            <tbody id="vid_dailyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       JAVASCRIPT: MASTER SWITCHER + 3 ISOLATED IIFEs
+  ============================================================ -->
+  <script>
+    /* ---------- MASTER NAVIGATION SWITCHER ---------- */
+    (function () {
+      const btns = document.querySelectorAll(".master-btn");
+      const mods = document.querySelectorAll(".dht-module");
+      btns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.getAttribute("data-target");
+          btns.forEach(b => b.classList.toggle("active", b === btn));
+          mods.forEach(m => m.classList.toggle("active", m.id === targetId));
+          window.scrollTo({ top: 0, behavior: "auto" });
+        });
+      });
+    })();
+
+    /* ---------- MODULE 1: HDD MANAGE FINAL ---------- */
+    (function () {
+      "use strict";
+      const root = document.getElementById("mod-hdd");
+      const $ = (id) => document.getElementById(id);
+
+      const I18N = {
+        en: {
+          appTitle: "DHT HDD & Studio Data Manager",
+          btnWA: "⧉ WA Summary", btnCsv: "⤓ CSV / Excel", btnPrint: "🖨 A4 Print", btnExport: "↓ All Backup", btnImport: "↑ Restore",
+          searchPh: "Search Cameraman / Studio Name (e.g. M.K STUDIO) or Project across ALL HDDs...",
+          lblType: "Type:", lblStatus: "Status:", fAll: "All", fAlbum: "Album", fVideo: "Video", fBoth: "Both",
+          secHdds: "Hard Drives", btnAddHdd: "＋ HDD",
+          stHdds: "Total HDDs", stStudios: "Cameramen / Studios", stProjects: "Total Projects", stUsed: "Total Data Saved", stDue: "Total Pending Due",
+          btnAddStudio: "＋ Add Cameraman", btnAddProject: "＋ Add Project", btnEditHdd: "✎ Edit HDD",
+          emptyStudios: "No cameraman/studio added in this HDD yet.", emptyProjects: "No projects added here yet.",
+          noResults: "No matching data found across all HDDs.",
+          tSaved: "Saved!", tDeleted: "Deleted!", tWA: "WhatsApp summary copied!", tRestored: "HDD backup restored!", tAllRestored: "All 3 modules (HDD + Album + Video) restored!", tAllExported: "All-in-One backup downloaded!",
+          tComp: "Image compressed:", tMoved: "Project moved!", tCopied: "Project copied!", tCsv: "CSV exported!"
+        },
+        hi: {
+          appTitle: "DHT HDD व स्टूडियो डेटा मैनेजर",
+          btnWA: "⧉ WA समरी", btnCsv: "⤓ CSV / Excel", btnPrint: "🖨 A4 प्रिंट", btnExport: "↓ ऑल बैकअप", btnImport: "↑ रिस्टोर",
+          searchPh: "सभी HDD में कैमरामैन / स्टूडियो (जैसे M.K STUDIO) या प्रोजेक्ट खोजें...",
+          lblType: "प्रकार:", lblStatus: "स्टेटस:", fAll: "सभी", fAlbum: "एल्बम", fVideo: "वीडियो", fBoth: "दोनों",
+          secHdds: "हार्ड ड्राइव्स", btnAddHdd: "＋ HDD",
+          stHdds: "कुल HDD", stStudios: "कैमरामैन / स्टूडियो", stProjects: "कुल प्रोजेक्ट्स", stUsed: "कुल सेव डेटा", stDue: "कुल बकाया (Due)",
+          btnAddStudio: "＋ कैमरामैन जोड़ें", btnAddProject: "＋ प्रोजेक्ट जोड़ें", btnEditHdd: "✎ HDD एडिट",
+          emptyStudios: "इस HDD में अभी कोई कैमरामैन/स्टूडियो नहीं है।", emptyProjects: "यहाँ अभी कोई प्रोजेक्ट नहीं है।",
+          noResults: "सभी HDD में कोई मिलता-जुलता डेटा नहीं मिला।",
+          tSaved: "सेव हो गया!", tDeleted: "हटा दिया गया!", tWA: "व्हाट्सएप समरी कॉपी हो गई!", tRestored: "HDD बैकअप रिस्टोर हो गया!", tAllRestored: "तीनों डैशबोर्ड (HDD + Album + Video) रिस्टोर हो गए!", tAllExported: "ऑल-इन-वन बैकअप डाउनलोड हो गया!",
+          tComp: "फोटो कम्प्रेस हो गई:", tMoved: "प्रोजेक्ट मूव हो गया!", tCopied: "प्रोजेक्ट कॉपी हो गया!", tCsv: "CSV एक्सपोर्ट हो गई!"
+        },
+        bn: {
+          appTitle: "DHT HDD ও স্টুডিও ডেটা ম্যানেজার",
+          btnWA: "⧉ WA সামারি", btnCsv: "⤓ CSV / Excel", btnPrint: "🖨 A4 প্রিন্ট", btnExport: "↓ সব ব্যাকআপ", btnImport: "↑ রিস্টোর",
+          searchPh: "সব HDD জুড়ে ক্যামেরাম্যান / স্টুডিও (যেমন M.K STUDIO) বা প্রজেক্ট খুঁজুন...",
+          lblType: "ধরন:", lblStatus: "স্ট্যাটাস:", fAll: "সব", fAlbum: "অ্যালবাম", fVideo: "ভিডিও", fBoth: "উভয়",
+          secHdds: "হার্ড ড্রাইভ", btnAddHdd: "＋ HDD",
+          stHdds: "মোট HDD", stStudios: "ক্যামেরাম্যান / স্টুডিও", stProjects: "মোট প্রজেক্ট", stUsed: "মোট সেভ ডেটা", stDue: "মোট বকেয়া (Due)",
+          btnAddStudio: "＋ ক্যামেরাম্যান যোগ", btnAddProject: "＋ প্রজেক্ট যোগ", btnEditHdd: "✎ HDD এডিট",
+          emptyStudios: "এই HDD-তে এখনও কোনো ক্যামেরাম্যান/স্টুডিও নেই।", emptyProjects: "এখানে এখনও কোনো প্রজেক্ট নেই।",
+          noResults: "সব HDD জুড়ে কোনো ডেটা পাওয়া যায়নি।",
+          tSaved: "সেভ হয়েছে!", tDeleted: "মুছে ফেলা হয়েছে!", tWA: "হোয়াটসঅ্যাপ সামারি কপি হয়েছে!", tRestored: "HDD ব্যাকআপ রিস্টোর হয়েছে!", tAllRestored: "তিনটি মডিউলই (HDD + Album + Video) রিস্টোর হয়েছে!", tAllExported: "অল-ইন-ওয়ান ব্যাকআপ ডাউনলোড হয়েছে!",
+          tComp: "ছবি কম্প্রেস হয়েছে:", tMoved: "প্রজেক্ট সরানো হয়েছে!", tCopied: "প্রজেক্ট কপি হয়েছে!", tCsv: "CSV এক্সপোর্ট হয়েছে!"
+        }
+      };
+
+      const LANG_KEY = "dht_hdd_mgr_lang";
+      const DATA_KEY = "dht_hdd_mgr_db_v1";
+      let lang = "en";
+      try { const s = localStorage.getItem(LANG_KEY); if (s && I18N[s]) lang = s; } catch (_) {}
+
+      const todayISO = () => new Date().toISOString().slice(0, 10);
+      const defaultDB = () => ({
+        hdds: [
+          {
+            id: "hdd1", name: "DHT HDD 1", capGB: 2000, note: "Studio Desk",
+            studios: [
+              {
+                id: "st1", name: "M.K STUDIO", phone: "9876543210", photo: "", photoAdj: { zoom: 100, x: 50, y: 50 },
+                projects: [
+                  { id: "p1", name: "Raj & Shital", sizeGB: 68, type: "Album Design", status: "Working", date: "2026-12-10", note: "Raw + Album PSD", totalAmt: 4500, paidAmt: 2000, thumb: "", thumbAdj: { zoom: 100, x: 50, y: 50 } },
+                  { id: "p2", name: "Krishna & Radha", sizeGB: 142, type: "Video Mixing", status: "Completed", date: "2026-12-12", note: "4K Full Wedding", totalAmt: 6000, paidAmt: 6000, thumb: "", thumbAdj: { zoom: 100, x: 50, y: 50 } }
+                ]
+              },
+              {
+                id: "st2", name: "BDS STUDIO", phone: "9123456789", photo: "", photoAdj: { zoom: 100, x: 50, y: 50 },
+                projects: [
+                  { id: "p3", name: "Amit & Neha", sizeGB: 95, type: "Both", status: "Pending", date: "2026-12-15", note: "12x36 40 Sheets + Mixing", totalAmt: 8500, paidAmt: 3000, thumb: "", thumbAdj: { zoom: 100, x: 50, y: 50 } }
+                ]
+              }
+            ]
+          },
+          {
+            id: "hdd2", name: "DHT HDD 2", capGB: 4000, note: "Safe Locker",
+            studios: [
+              {
+                id: "st3", name: "M.K STUDIO", phone: "9876543210", photo: "", photoAdj: { zoom: 100, x: 50, y: 50 },
+                projects: [
+                  { id: "p4", name: "Rohan & Priya", sizeGB: 120, type: "Video Mixing", status: "Delivered", date: "2026-11-28", note: "Delivered in Pen Drive", totalAmt: 5000, paidAmt: 5000, thumb: "", thumbAdj: { zoom: 100, x: 50, y: 50 } }
+                ]
+              }
+            ]
+          },
+          { id: "hdd3", name: "DHT HDD 3", capGB: 4000, note: "Archive Rack", studios: [] }
+        ]
+      });
+
+      let db = (() => {
+        try { const r = localStorage.getItem(DATA_KEY); if (r) return JSON.parse(r); } catch (_) {}
+        return defaultDB();
+      })();
+      const saveDB = () => {
+        try { localStorage.setItem(DATA_KEY, JSON.stringify(db)); }
+        catch (_) { toast("Storage full! Remove some old photos or export JSON backup."); }
+      };
+
+      let selHddId = db.hdds[0] ? db.hdds[0].id : null;
+      let selStudioId = null;
+      let searchQuery = "";
+      let typeFilter = "all";
+      let statusFilter = "all";
+
+      let editHddId = null, editStudioId = null, editProjId = null, moveCtx = null;
+      let tempStudioPhoto = "", tempStudioAdj = { zoom: 100, x: 50, y: 50 };
+      let tempThumb = "", tempThumbAdj = { zoom: 100, x: 50, y: 50 };
+
+      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+      const esc = (s) => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+      const fmtSize = (gb) => gb >= 1000 ? `${(gb / 1000).toFixed(2)} TB` : `${Number(gb || 0).toFixed(1).replace(/\.0$/, "")} GB`;
+      const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+      const projBal = (p) => Math.max(0, (Number(p.totalAmt) || 0) - (Number(p.paidAmt) || 0));
+      const cleanPhone = (ph) => { const d = String(ph || "").replace(/\D/g, ""); return !d ? "" : (d.length === 10 ? "91" + d : d); };
+      const imgStyle = (adj) => {
+        const a = adj || { zoom: 100, x: 50, y: 50 };
+        return `object-position:${Number.isFinite(Number(a.x)) ? Number(a.x) : 50}% ${Number.isFinite(Number(a.y)) ? Number(a.y) : 50}%;transform:scale(${(Number(a.zoom) || 100) / 100});`;
+      };
+      const dataUrlKB = (dataUrl) => {
+        if (!dataUrl) return 0;
+        const b64 = dataUrl.split(",")[1] || "";
+        return Math.max(1, Math.round((b64.length * 0.75) / 1024));
+      };
+
+      function toast(msg) {
+        const el = document.createElement("div"); el.className = "toast"; el.textContent = msg;
+        $("hdd_toastWrap").appendChild(el); setTimeout(() => el.remove(), 2600);
+      }
+
+      function compressImageFile(file, maxDim, targetKB, cb) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let dim = maxDim, quality = 0.72, out = "";
+            for (let attempt = 0; attempt < 8; attempt++) {
+              const c = document.createElement("canvas");
+              const scale = Math.max(img.width, img.height) > dim ? dim / Math.max(img.width, img.height) : 1;
+              c.width = Math.max(1, Math.round(img.width * scale));
+              c.height = Math.max(1, Math.round(img.height * scale));
+              c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+              out = c.toDataURL("image/jpeg", quality);
+              if (dataUrlKB(out) <= targetKB) break;
+              if (quality > 0.38) quality -= 0.12;
+              else dim = Math.round(dim * 0.8);
+            }
+            cb(out, dataUrlKB(out));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      const hddUsedGB = (hdd) => (hdd.studios || []).reduce((sum, st) => sum + (st.projects || []).reduce((ps, p) => ps + (Number(p.sizeGB) || 0), 0), 0);
+      const studioUsedGB = (st) => (st.projects || []).reduce((ps, p) => ps + (Number(p.sizeGB) || 0), 0);
+      const studioDueAmt = (st) => (st.projects || []).reduce((ps, p) => ps + projBal(p), 0);
+      const typeBadgeClass = (type) => type === "Album Design" ? "album" : type === "Video Mixing" ? "video" : "both";
+
+      function buildStudioWALink(st, hddName) {
+        const num = cleanPhone(st.phone); if (!num) return "";
+        const due = studioDueAmt(st);
+        const lines = [`Hello ${st.name},`, `Update from *DHT STUDIO* (${hddName}):`, `Total Projects: ${(st.projects || []).length}`];
+        lines.push(due > 0 ? `Pending Balance Due: *${fmtINR(due)}*` : `All payments are clear. Thank you!`);
+        return `https://wa.me/${num}?text=${encodeURIComponent(lines.join("\n"))}`;
+      }
+
+      function renderAll() {
+        let totalProjects = 0, totalGB = 0, totalDue = 0;
+        const uniqueStudiosMap = new Map();
+        db.hdds.forEach(h => (h.studios || []).forEach(st => {
+          const pCount = (st.projects || []).length, pGB = studioUsedGB(st), pDue = studioDueAmt(st);
+          totalProjects += pCount; totalGB += pGB; totalDue += pDue;
+          const norm = String(st.name || "").trim().toLowerCase();
+          if (norm) {
+            if (!uniqueStudiosMap.has(norm)) uniqueStudiosMap.set(norm, { name: st.name.trim(), projects: 0, gb: 0, hdds: new Set() });
+            const e = uniqueStudiosMap.get(norm); e.projects += pCount; e.gb += pGB; e.hdds.add(h.name);
+          }
+        }));
+        const uniqueList = Array.from(uniqueStudiosMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+        $("hdd_stHdds").textContent = String(db.hdds.length);
+        $("hdd_stStudios").textContent = String(uniqueList.length);
+        $("hdd_stProjects").textContent = String(totalProjects);
+        $("hdd_stUsed").textContent = fmtSize(totalGB);
+        const totalCapGB = db.hdds.reduce((s, h) => s + (Number(h.capGB) || 0), 0);
+        const totalFreeGB = Math.max(0, totalCapGB - totalGB);
+        if ($("hdd_stCapFree")) {
+          $("hdd_stCapFree").textContent = `All: ${fmtSize(totalCapGB)} • Baki: ${fmtSize(totalFreeGB)}`;
+        }
+        $("hdd_stDue").textContent = fmtINR(totalDue);
+
+        const dd = $("hdd_studioDropdown");
+        if (dd) {
+          if (!uniqueList.length) dd.innerHTML = `<div class="sd-title">All Cameramen / Studios</div><div style="padding:8px;font-size:11px;color:var(--muted);">No studios added yet.</div>`;
+          else {
+            dd.innerHTML = `<div class="sd-title">All Unique Cameramen (${uniqueList.length})</div>`;
+            uniqueList.forEach(u => {
+              const row = document.createElement("div"); row.className = "sd-item";
+              row.innerHTML = `<span class="sd-item-name">📸 ${esc(u.name)}</span><span class="sd-item-meta">${u.projects} work • ${fmtSize(u.gb)}</span>`;
+              row.title = `HDDs: ${Array.from(u.hdds).join(", ")}`;
+              row.onclick = (e) => {
+                e.stopPropagation(); searchQuery = u.name; typeFilter = "all"; statusFilter = "all";
+                $("hdd_globalSearch").value = u.name; $("hdd_btnClearSearch").style.display = "block";
+                root.querySelectorAll("#hdd_typeChips .chip").forEach(x => x.classList.toggle("active", x.dataset.type === "all"));
+                root.querySelectorAll("#hdd_statusChips .chip").forEach(x => x.classList.toggle("st-active", x.dataset.status === "all"));
+                $("hdd_stStudiosCard").classList.remove("open"); renderAll();
+              };
+              dd.appendChild(row);
+            });
+          }
+        }
+
+        const isFiltering = !!(searchQuery.trim() || typeFilter !== "all" || statusFilter !== "all");
+        const hddList = $("hdd_hddList"); hddList.innerHTML = "";
+        db.hdds.forEach(h => {
+          const used = hddUsedGB(h);
+          const total = Number(h.capGB) || 0;
+          const free = Math.max(0, total - used);
+          const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+          const el = document.createElement("div");
+          el.className = "hdd-item" + (h.id === selHddId && !isFiltering ? " active" : "");
+          el.innerHTML = `
+            <div class="hdd-top"><span class="hdd-name">💾 ${esc(h.name)}</span><span style="font-size:10.5px;color:var(--muted);">${(h.studios || []).length} studios</span></div>
+            <div class="hdd-meta"><span>Used: <strong style="color:var(--accent);">${fmtSize(used)}</strong></span><span>All: <strong>${fmtSize(total)}</strong></span></div>
+            <div class="hdd-meta"><span>Baki (Free): <strong style="color:${free > 0 ? 'var(--green)' : 'var(--red)'};">${fmtSize(free)}</strong></span><strong>${pct}% Full</strong></div>
+            <div class="bar-track"><div class="bar-fill ${pct > 85 ? "warn" : ""}" style="width:${pct}%"></div></div>
+          `;
+          el.onclick = () => {
+            searchQuery = ""; typeFilter = "all"; statusFilter = "all";
+            $("hdd_globalSearch").value = ""; $("hdd_btnClearSearch").style.display = "none";
+            root.querySelectorAll("#hdd_typeChips .chip").forEach(x => x.classList.toggle("active", x.dataset.type === "all"));
+            root.querySelectorAll("#hdd_statusChips .chip").forEach(x => x.classList.toggle("st-active", x.dataset.status === "all"));
+            selHddId = h.id; selStudioId = null; renderAll();
+          };
+          hddList.appendChild(el);
+        });
+
+        const view = $("hdd_viewArea"), bc = $("hdd_breadcrumb"), barAct = $("hdd_barActions");
+        view.innerHTML = ""; barAct.innerHTML = "";
+
+        if (isFiltering) {
+          const q = searchQuery.trim().toLowerCase(), matches = [];
+          db.hdds.forEach(h => (h.studios || []).forEach(st => (st.projects || []).forEach(p => {
+            const textHit = !q || st.name.toLowerCase().includes(q) || p.name.toLowerCase().includes(q) || h.name.toLowerCase().includes(q) || (p.note || "").toLowerCase().includes(q);
+            const typeHit = typeFilter === "all" || p.type === typeFilter;
+            const statusHit = statusFilter === "all" || p.status === statusFilter;
+            if (textHit && typeHit && statusHit) matches.push({ hdd: h, studio: st, proj: p });
+          })));
+          bc.innerHTML = `🔍 Filtered Results (All HDDs): <span style="color:var(--accent);">${matches.length} found</span>`;
+          if (!matches.length) { view.innerHTML = `<div class="empty-state">${t("noResults")}</div>`; return; }
+          const grid = document.createElement("div"); grid.className = "project-grid";
+          matches.forEach(({ hdd, studio, proj }) => grid.appendChild(buildProjectCard(hdd, studio, proj, true)));
+          view.appendChild(grid);
+          return;
+        }
+
+        const hdd = db.hdds.find(x => x.id === selHddId) || db.hdds[0];
+        if (!hdd) { bc.textContent = "No HDD"; view.innerHTML = `<div class="empty-state">Add your first HDD (e.g. DHT HDD 1) from the left panel.</div>`; return; }
+        selHddId = hdd.id;
+
+        if (selStudioId) {
+          const st = (hdd.studios || []).find(x => x.id === selStudioId);
+          if (st) {
+            bc.innerHTML = `<span class="bc-link" id="hdd_bcHdd">💾 ${esc(hdd.name)}</span><span class="bc-sep">›</span><span style="color:var(--accent);">📸 ${esc(st.name)}</span>`;
+            $("hdd_bcHdd").onclick = () => { selStudioId = null; renderAll(); };
+            const waUrl = buildStudioWALink(st, hdd.name);
+            if (waUrl) {
+              const btnWa = document.createElement("a"); btnWa.className = "btn btn-sm btn-green";
+              btnWa.href = waUrl; btnWa.target = "_blank"; btnWa.rel = "noopener"; btnWa.textContent = "💬 WhatsApp";
+              barAct.appendChild(btnWa);
+            }
+            const btnEditSt = document.createElement("button"); btnEditSt.type = "button"; btnEditSt.className = "btn btn-sm"; btnEditSt.textContent = "✎ Edit Studio"; btnEditSt.onclick = () => openStudioModal(st);
+            const btnAddP = document.createElement("button"); btnAddP.type = "button"; btnAddP.className = "btn btn-sm btn-primary"; btnAddP.textContent = t("btnAddProject"); btnAddP.onclick = () => openProjModal(null);
+            barAct.append(btnEditSt, btnAddP);
+            if (!(st.projects || []).length) { view.innerHTML = `<div class="empty-state">${t("emptyProjects")}</div>`; return; }
+            const grid = document.createElement("div"); grid.className = "project-grid";
+            st.projects.forEach(p => grid.appendChild(buildProjectCard(hdd, st, p, false)));
+            view.appendChild(grid);
+            return;
+          }
+        }
+
+        const hUsed = hddUsedGB(hdd);
+        const hAll = Number(hdd.capGB) || 0;
+        const hFree = Math.max(0, hAll - hUsed);
+        bc.innerHTML = `<span style="color:var(--accent);">💾 ${esc(hdd.name)}</span> <span style="font-size:11.5px;color:var(--muted);font-weight:500;">(${esc(hdd.note || "Studio")})</span> <span class="pill-mini" style="color:var(--accent);">Used: ${fmtSize(hUsed)}</span> <span class="pill-mini">All: ${fmtSize(hAll)}</span> <span class="pill-mini ${hFree > 0 ? 'paid' : 'due'}">Baki: ${fmtSize(hFree)}</span>`;
+        const btnEditH = document.createElement("button"); btnEditH.type = "button"; btnEditH.className = "btn btn-sm"; btnEditH.textContent = t("btnEditHdd"); btnEditH.onclick = () => openHddModal(hdd);
+        const btnAddS = document.createElement("button"); btnAddS.type = "button"; btnAddS.className = "btn btn-sm btn-primary"; btnAddS.textContent = t("btnAddStudio"); btnAddS.onclick = () => openStudioModal(null);
+        barAct.append(btnEditH, btnAddS);
+
+        if (!(hdd.studios || []).length) { view.innerHTML = `<div class="empty-state">${t("emptyStudios")}</div>`; return; }
+        const grid = document.createElement("div"); grid.className = "studio-grid";
+        hdd.studios.forEach(st => {
+          const due = studioDueAmt(st), waUrl = buildStudioWALink(st, hdd.name);
+          const card = document.createElement("div"); card.className = "studio-card";
+          card.innerHTML = `
+            <div class="studio-top">
+              <div class="studio-id">
+                <div class="studio-avatar">${st.photo ? `<img src="${st.photo}" alt="${esc(st.name)}" style="${imgStyle(st.photoAdj)}" />` : `<span>📸</span>`}</div>
+                <div style="min-width:0;">
+                  <h3 class="studio-name">${esc(st.name)}</h3>
+                  <div class="studio-sub">${st.phone ? "☎ " + esc(st.phone) : "No phone"}</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm ed-st" title="Edit">✎</button>
+            </div>
+            <div class="studio-stats">
+              <span class="pill-mini">${(st.projects || []).length} Projects</span>
+              <span class="pill-mini" style="color:var(--accent);">${fmtSize(studioUsedGB(st))}</span>
+              <span class="pill-mini ${due > 0 ? "due" : "paid"}">${due > 0 ? "Due " + fmtINR(due) : "Clear"}</span>
+            </div>
+            <div class="studio-foot">
+              <span style="font-size:10.5px; color:var(--muted);">Open projects →</span>
+              ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-xs btn-green wa-st">💬 WhatsApp</a>` : `<span style="font-size:10px; color:var(--muted);">No WA #</span>`}
+            </div>
+          `;
+          card.querySelector(".ed-st").onclick = (e) => { e.stopPropagation(); openStudioModal(st); };
+          const waBtn = card.querySelector(".wa-st"); if (waBtn) waBtn.onclick = (e) => e.stopPropagation();
+          card.onclick = () => { selStudioId = st.id; renderAll(); };
+          grid.appendChild(card);
+        });
+        view.appendChild(grid);
+      }
+
+      function buildProjectCard(hdd, studio, p, showLocation) {
+        const tot = Number(p.totalAmt) || 0, paid = Number(p.paidAmt) || 0, bal = projBal(p);
+        const card = document.createElement("div"); card.className = "project-card";
+        card.innerHTML = `
+          <div class="proj-thumb">
+            ${p.thumb ? `<img src="${p.thumb}" alt="${esc(p.name)}" style="${imgStyle(p.thumbAdj)}" />` : `<div class="proj-thumb-ph">🖼️</div>`}
+            ${showLocation ? `<span class="proj-hdd-badge">💾 ${esc(hdd.name)}</span>` : ""}
+            <span class="proj-size-badge">${fmtSize(p.sizeGB)}</span>
+          </div>
+          <div class="proj-body">
+            ${showLocation ? `<div class="proj-studio">📸 ${esc(studio.name)}</div>` : ""}
+            <h3 class="proj-title">${esc(p.name)}</h3>
+            <div class="proj-badges">
+              <span class="badge ${typeBadgeClass(p.type)}">${esc(p.type)}</span>
+              <span class="badge ${esc(p.status)}">${esc(p.status)}</span>
+            </div>
+            <div class="proj-billing">
+              <div><span>Total</span><strong>${fmtINR(tot)}</strong></div>
+              <div><span>Paid</span><strong style="color:var(--green);">${fmtINR(paid)}</strong></div>
+              <div><span>Balance</span><strong class="${bal > 0 ? "bal-due" : "bal-ok"}">${fmtINR(bal)}</strong></div>
+            </div>
+            ${p.note ? `<div class="proj-note">${esc(p.note)}</div>` : ""}
+            <div class="proj-foot">
+              <span>${p.date || "—"}</span>
+              <div style="display:flex; gap:4px;">
+                <button type="button" class="btn btn-xs btn-green wa-p" title="Share Thumbnail &amp; Notice on WhatsApp">💬</button>
+                <button type="button" class="btn btn-xs btn-blue mv-p" title="Move / Copy">⇄</button>
+                <button type="button" class="btn btn-xs ed-p">✎ Edit</button>
+              </div>
+            </div>
+          </div>
+        `;
+        card.querySelector(".wa-p").onclick = () => openProjectShareModal(hdd, studio, p);
+        card.querySelector(".mv-p").onclick = () => openMoveModal(hdd.id, studio.id, p);
+        card.querySelector(".ed-p").onclick = () => { selHddId = hdd.id; selStudioId = studio.id; openProjModal(p); };
+        return card;
+      }
+
+      const closeModal = (id) => $(id).classList.remove("open");
+      root.querySelectorAll("[data-hdd-close]").forEach(b => b.onclick = () => closeModal(b.dataset.hddClose));
+
+      function openHddModal(hdd) {
+        editHddId = hdd ? hdd.id : null;
+        $("hdd_hmTitle").textContent = hdd ? "Edit Hard Drive" : "Add Hard Drive";
+        $("hdd_hmName").value = hdd ? hdd.name : `DHT HDD ${db.hdds.length + 1}`;
+        $("hdd_hmCap").value = hdd ? hdd.capGB : 2000;
+        $("hdd_hmNote").value = hdd ? (hdd.note || "") : "";
+        $("hdd_hmDelete").style.display = hdd ? "inline-flex" : "none";
+        $("hdd_hddModal").classList.add("open");
+      }
+      $("hdd_btnAddHdd").onclick = () => openHddModal(null);
+      $("hdd_hmSave").onclick = () => {
+        const name = $("hdd_hmName").value.trim(); if (!name) return;
+        const capGB = Number($("hdd_hmCap").value) || 2000, note = $("hdd_hmNote").value.trim();
+        if (editHddId) { const h = db.hdds.find(x => x.id === editHddId); if (h) { h.name = name; h.capGB = capGB; h.note = note; } }
+        else { const h = { id: "hdd_" + Date.now(), name, capGB, note, studios: [] }; db.hdds.push(h); selHddId = h.id; selStudioId = null; }
+        saveDB(); closeModal("hdd_hddModal"); renderAll(); toast(t("tSaved"));
+      };
+      $("hdd_hmDelete").onclick = () => {
+        db.hdds = db.hdds.filter(x => x.id !== editHddId);
+        selHddId = db.hdds[0] ? db.hdds[0].id : null; selStudioId = null;
+        saveDB(); closeModal("hdd_hddModal"); renderAll(); toast(t("tDeleted"));
+      };
+
+      function syncStudioPhotoUI() {
+        const has = !!tempStudioPhoto;
+        $("hdd_smPhotoImg").style.display = has ? "block" : "none";
+        $("hdd_smPhotoText").style.display = has ? "none" : "block";
+        $("hdd_smBtnRemove").style.display = has ? "inline-flex" : "none";
+        $("hdd_smBtnResetAdj").style.display = has ? "inline-flex" : "none";
+        $("hdd_smAdjPanel").style.display = has ? "grid" : "none";
+        $("hdd_smKbBadge").style.display = has ? "inline-flex" : "none";
+        if (has) {
+          $("hdd_smPhotoImg").src = tempStudioPhoto;
+          $("hdd_smPhotoImg").style.cssText = `display:block;width:100%;height:100%;object-fit:cover;transform-origin:center center;${imgStyle(tempStudioAdj)}`;
+          $("hdd_smKbBadge").textContent = dataUrlKB(tempStudioPhoto) + " KB";
+        }
+        $("hdd_smZoom").value = tempStudioAdj.zoom; $("hdd_smPosX").value = tempStudioAdj.x; $("hdd_smPosY").value = tempStudioAdj.y;
+        $("hdd_smZoomVal").textContent = tempStudioAdj.zoom + "%"; $("hdd_smXVal").textContent = tempStudioAdj.x + "%"; $("hdd_smYVal").textContent = tempStudioAdj.y + "%";
+      }
+      $("hdd_smPhotoBox").onclick = () => $("hdd_smPhotoInput").click();
+      $("hdd_smBtnUpload").onclick = () => $("hdd_smPhotoInput").click();
+      $("hdd_smBtnRemove").onclick = () => { tempStudioPhoto = ""; tempStudioAdj = { zoom: 100, x: 50, y: 50 }; syncStudioPhotoUI(); };
+      $("hdd_smBtnResetAdj").onclick = () => { tempStudioAdj = { zoom: 100, x: 50, y: 50 }; syncStudioPhotoUI(); };
+      ["hdd_smZoom", "hdd_smPosX", "hdd_smPosY"].forEach(id => {
+        $(id).oninput = () => { tempStudioAdj.zoom = Number($("hdd_smZoom").value); tempStudioAdj.x = Number($("hdd_smPosX").value); tempStudioAdj.y = Number($("hdd_smPosY").value); syncStudioPhotoUI(); };
+      });
+      $("hdd_smPhotoInput").onchange = (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        compressImageFile(file, 260, 25, (dataUrl, kb) => { tempStudioPhoto = dataUrl; tempStudioAdj = { zoom: 100, x: 50, y: 50 }; syncStudioPhotoUI(); toast(`${t("tComp")} ${kb} KB`); });
+        e.target.value = "";
+      };
+
+      function openStudioModal(st) {
+        editStudioId = st ? st.id : null;
+        tempStudioPhoto = st ? (st.photo || "") : "";
+        tempStudioAdj = st && st.photoAdj ? { ...st.photoAdj } : { zoom: 100, x: 50, y: 50 };
+        $("hdd_smTitle").textContent = st ? "Edit Cameraman / Studio" : "Add Cameraman / Studio";
+        $("hdd_smName").value = st ? st.name : ""; $("hdd_smPhone").value = st ? (st.phone || "") : "";
+        $("hdd_smDelete").style.display = st ? "inline-flex" : "none";
+        syncStudioPhotoUI(); $("hdd_studioModal").classList.add("open");
+      }
+      $("hdd_smSave").onclick = () => {
+        const hdd = db.hdds.find(x => x.id === selHddId); if (!hdd) return;
+        const name = $("hdd_smName").value.trim(); if (!name) return;
+        const phone = $("hdd_smPhone").value.trim();
+        if (editStudioId) { const st = hdd.studios.find(x => x.id === editStudioId); if (st) { st.name = name; st.phone = phone; st.photo = tempStudioPhoto; st.photoAdj = { ...tempStudioAdj }; } }
+        else { hdd.studios.push({ id: "st_" + Date.now(), name, phone, photo: tempStudioPhoto, photoAdj: { ...tempStudioAdj }, projects: [] }); }
+        saveDB(); closeModal("hdd_studioModal"); renderAll(); toast(t("tSaved"));
+      };
+      $("hdd_smDelete").onclick = () => {
+        const hdd = db.hdds.find(x => x.id === selHddId); if (!hdd) return;
+        hdd.studios = hdd.studios.filter(x => x.id !== editStudioId);
+        if (selStudioId === editStudioId) selStudioId = null;
+        saveDB(); closeModal("hdd_studioModal"); renderAll(); toast(t("tDeleted"));
+      };
+
+      function syncThumbUI() {
+        const has = !!tempThumb;
+        $("hdd_pmThumbImg").style.display = has ? "block" : "none";
+        $("hdd_pmThumbText").style.display = has ? "none" : "block";
+        $("hdd_pmBtnRemove").style.display = has ? "inline-flex" : "none";
+        $("hdd_pmBtnResetAdj").style.display = has ? "inline-flex" : "none";
+        $("hdd_pmAdjPanel").style.display = has ? "grid" : "none";
+        $("hdd_pmKbBadge").style.display = has ? "inline-flex" : "none";
+        if (has) {
+          $("hdd_pmThumbImg").src = tempThumb;
+          $("hdd_pmThumbImg").style.cssText = `display:block;width:100%;height:100%;object-fit:cover;transform-origin:center center;${imgStyle(tempThumbAdj)}`;
+          $("hdd_pmKbBadge").textContent = dataUrlKB(tempThumb) + " KB";
+        }
+        $("hdd_pmZoom").value = tempThumbAdj.zoom; $("hdd_pmPosX").value = tempThumbAdj.x; $("hdd_pmPosY").value = tempThumbAdj.y;
+        $("hdd_pmZoomVal").textContent = tempThumbAdj.zoom + "%"; $("hdd_pmXVal").textContent = tempThumbAdj.x + "%"; $("hdd_pmYVal").textContent = tempThumbAdj.y + "%";
+      }
+      function updateModalBalance() {
+        const bal = Math.max(0, (Number($("hdd_pmTotalAmt").value) || 0) - (Number($("hdd_pmPaidAmt").value) || 0));
+        $("hdd_pmBalAmt").value = fmtINR(bal);
+        $("hdd_pmBalAmt").style.color = bal > 0 ? "var(--red)" : "var(--green)";
+      }
+      $("hdd_pmTotalAmt").oninput = updateModalBalance; $("hdd_pmPaidAmt").oninput = updateModalBalance;
+      $("hdd_pmThumbBox").onclick = () => $("hdd_pmThumbInput").click();
+      $("hdd_pmBtnUpload").onclick = () => $("hdd_pmThumbInput").click();
+      $("hdd_pmBtnRemove").onclick = () => { tempThumb = ""; tempThumbAdj = { zoom: 100, x: 50, y: 50 }; syncThumbUI(); };
+      $("hdd_pmBtnResetAdj").onclick = () => { tempThumbAdj = { zoom: 100, x: 50, y: 50 }; syncThumbUI(); };
+      ["hdd_pmZoom", "hdd_pmPosX", "hdd_pmPosY"].forEach(id => {
+        $(id).oninput = () => { tempThumbAdj.zoom = Number($("hdd_pmZoom").value); tempThumbAdj.x = Number($("hdd_pmPosX").value); tempThumbAdj.y = Number($("hdd_pmPosY").value); syncThumbUI(); };
+      });
+      $("hdd_pmThumbInput").onchange = (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        compressImageFile(file, 480, 35, (dataUrl, kb) => { tempThumb = dataUrl; tempThumbAdj = { zoom: 100, x: 50, y: 50 }; syncThumbUI(); toast(`${t("tComp")} ${kb} KB`); });
+        e.target.value = "";
+      };
+
+      function openProjModal(p) {
+        editProjId = p ? p.id : null;
+        tempThumb = p ? (p.thumb || "") : "";
+        tempThumbAdj = p && p.thumbAdj ? { ...p.thumbAdj } : { zoom: 100, x: 50, y: 50 };
+        $("hdd_pmTitle").textContent = p ? "Edit Project" : "Add Project";
+        $("hdd_pmName").value = p ? p.name : ""; $("hdd_pmSize").value = p ? p.sizeGB : 45;
+        $("hdd_pmType").value = p ? p.type : "Album Design"; $("hdd_pmStatus").value = p ? p.status : "Pending";
+        $("hdd_pmDate").value = p ? (p.date || todayISO()) : todayISO();
+        $("hdd_pmTotalAmt").value = p ? (Number(p.totalAmt) || 0) : 0;
+        $("hdd_pmPaidAmt").value = p ? (Number(p.paidAmt) || 0) : 0;
+        $("hdd_pmNote").value = p ? (p.note || "") : "";
+        $("hdd_pmDelete").style.display = p ? "inline-flex" : "none";
+        $("hdd_pmMoveOpen").style.display = p ? "inline-flex" : "none";
+        updateModalBalance(); syncThumbUI(); $("hdd_projModal").classList.add("open");
+      }
+      $("hdd_pmMoveOpen").onclick = () => {
+        const hdd = db.hdds.find(x => x.id === selHddId), st = hdd && hdd.studios.find(x => x.id === selStudioId), p = st && st.projects.find(x => x.id === editProjId);
+        if (p) { closeModal("hdd_projModal"); openMoveModal(hdd.id, st.id, p); }
+      };
+      $("hdd_pmSave").onclick = () => {
+        const hdd = db.hdds.find(x => x.id === selHddId), st = hdd && hdd.studios.find(x => x.id === selStudioId);
+        if (!st) return;
+        const name = $("hdd_pmName").value.trim(); if (!name) return;
+        const obj = {
+          id: editProjId || "p_" + Date.now(), name, sizeGB: Number($("hdd_pmSize").value) || 0,
+          type: $("hdd_pmType").value, status: $("hdd_pmStatus").value, date: $("hdd_pmDate").value || todayISO(),
+          totalAmt: Number($("hdd_pmTotalAmt").value) || 0, paidAmt: Number($("hdd_pmPaidAmt").value) || 0,
+          note: $("hdd_pmNote").value.trim(), thumb: tempThumb, thumbAdj: { ...tempThumbAdj }
+        };
+        if (editProjId) { const idx = st.projects.findIndex(x => x.id === editProjId); if (idx >= 0) st.projects[idx] = obj; }
+        else st.projects.unshift(obj);
+        saveDB(); closeModal("hdd_projModal"); renderAll(); toast(t("tSaved"));
+      };
+      $("hdd_pmDelete").onclick = () => {
+        const hdd = db.hdds.find(x => x.id === selHddId), st = hdd && hdd.studios.find(x => x.id === selStudioId);
+        if (!st) return;
+        st.projects = st.projects.filter(x => x.id !== editProjId);
+        saveDB(); closeModal("hdd_projModal"); renderAll(); toast(t("tDeleted"));
+      };
+
+      function populateMoveStudios() {
+        const tHdd = db.hdds.find(x => x.id === $("hdd_mvTargetHdd").value), sel = $("hdd_mvTargetStudio"); sel.innerHTML = "";
+        if (!tHdd) return;
+        (tHdd.studios || []).forEach(st => { const opt = document.createElement("option"); opt.value = st.id; opt.textContent = st.name; sel.appendChild(opt); });
+        const newOpt = document.createElement("option"); newOpt.value = "__SAME__"; newOpt.textContent = "＋ Create / Match Source Studio Name"; sel.appendChild(newOpt);
+      }
+      function openMoveModal(hddId, studioId, proj) {
+        moveCtx = { hddId, studioId, projId: proj.id }; $("hdd_mvProjName").textContent = proj.name;
+        const hSel = $("hdd_mvTargetHdd"); hSel.innerHTML = "";
+        db.hdds.forEach(h => { const opt = document.createElement("option"); opt.value = h.id; opt.textContent = h.name; if (h.id === hddId) opt.selected = true; hSel.appendChild(opt); });
+        populateMoveStudios(); $("hdd_moveModal").classList.add("open");
+      }
+      $("hdd_mvTargetHdd").onchange = populateMoveStudios;
+      function executeMoveOrCopy(isMove) {
+        if (!moveCtx) return;
+        const srcHdd = db.hdds.find(x => x.id === moveCtx.hddId), srcSt = srcHdd && srcHdd.studios.find(x => x.id === moveCtx.studioId);
+        const srcIdx = srcSt ? srcSt.projects.findIndex(x => x.id === moveCtx.projId) : -1;
+        if (srcIdx < 0) return;
+        const dstHdd = db.hdds.find(x => x.id === $("hdd_mvTargetHdd").value); if (!dstHdd) return;
+        dstHdd.studios = dstHdd.studios || [];
+        let dstStId = $("hdd_mvTargetStudio").value;
+        let dstSt = dstStId === "__SAME__" ? dstHdd.studios.find(s => s.name.toLowerCase() === srcSt.name.toLowerCase()) : dstHdd.studios.find(s => s.id === dstStId);
+        if (!dstSt) {
+          dstSt = { id: "st_" + Date.now(), name: srcSt.name, phone: srcSt.phone || "", photo: srcSt.photo || "", photoAdj: { ...(srcSt.photoAdj || { zoom: 100, x: 50, y: 50 }) }, projects: [] };
+          dstHdd.studios.push(dstSt);
+        }
+        const clone = JSON.parse(JSON.stringify(srcSt.projects[srcIdx]));
+        if (!isMove) clone.id = "p_" + Date.now();
+        if (isMove) srcSt.projects.splice(srcIdx, 1);
+        dstSt.projects = dstSt.projects || []; dstSt.projects.unshift(clone);
+        selHddId = dstHdd.id; selStudioId = dstSt.id;
+        saveDB(); closeModal("hdd_moveModal"); renderAll(); toast(isMove ? t("tMoved") : t("tCopied"));
+      }
+      $("hdd_mvBtnCopy").onclick = () => executeMoveOrCopy(false);
+      $("hdd_mvBtnMove").onclick = () => executeMoveOrCopy(true);
+
+      /* WHATSAPP PROJECT THUMBNAIL CARD SHARE */
+      let lastShareBlob = null, lastShareFileName = "DHT_Project_Notice.png";
+      function buildProjectNoticeMsg(hdd, studio, p) {
+        const bal = projBal(p), tot = Number(p.totalAmt) || 0, paid = Number(p.paidAmt) || 0;
+        return [
+          `*DHT STUDIO — Work & Payment Notice*`, `Studio: *${studio.name}*`, `HDD: ${hdd.name}`, ``,
+          `🎬 Project: *${p.name}*`, `💾 Data Size: *${fmtSize(p.sizeGB)}*`, `🛠 Work: ${p.type} (${p.status})`,
+          tot > 0 ? `💰 Total: ${fmtINR(tot)} | Paid: ${fmtINR(paid)} | *Due: ${fmtINR(bal)}*` : ``, ``,
+          bal > 0 ? `⚠️ *Notice:* Is project ka data *${fmtSize(p.sizeGB)}* hai. Kripya jald hi baki payment *${fmtINR(bal)}* dekar editing karwa lein.`
+                  : `⚠️ *Notice:* Is project ka data *${fmtSize(p.sizeGB)}* hai. Kripya jald hi editing start karwa lein.`
+        ].join("\n").replace(/\n{3,}/g, "\n\n");
+      }
+      function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+        ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h);
+        ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+      }
+      function drawCoverImage(ctx, img, x, y, w, h, adj) {
+        const a = adj || { zoom: 100, x: 50, y: 50 }, z = (Number(a.zoom) || 100) / 100;
+        const px = Number.isFinite(Number(a.x)) ? Number(a.x) / 100 : 0.5, py = Number.isFinite(Number(a.y)) ? Number(a.y) / 100 : 0.5;
+        const imgRatio = img.width / img.height, boxRatio = w / h;
+        let dw, dh; if (imgRatio > boxRatio) { dh = h * z; dw = dh * imgRatio; } else { dw = w * z; dh = dw / imgRatio; }
+        ctx.save(); roundRectPath(ctx, x, y, w, h, 14); ctx.clip(); ctx.drawImage(img, x + (w - dw) * px, y + (h - dh) * py, dw, dh); ctx.restore();
+      }
+      function generateProjectCardBlob(hdd, studio, p, cb) {
+        const W = 720, H = 900, c = document.createElement("canvas"); c.width = W; c.height = H;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0e0f12"; ctx.fillRect(0, 0, W, H);
+        roundRectPath(ctx, 24, 24, W - 48, H - 48, 22); ctx.fillStyle = "#16181d"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#2e3340"; ctx.stroke();
+        ctx.fillStyle = "#f5a623"; roundRectPath(ctx, 48, 48, 66, 42, 10); ctx.fill();
+        ctx.fillStyle = "#0e0f12"; ctx.font = "800 20px Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("DHT", 81, 76);
+        ctx.textAlign = "left"; ctx.fillStyle = "#f2f4f8"; ctx.font = "800 22px Arial, sans-serif"; ctx.fillText("DHT STUDIO", 128, 67);
+        ctx.fillStyle = "#9aa0ae"; ctx.font = "600 13px Arial, sans-serif"; ctx.fillText("Project Data & Payment Notice", 128, 86);
+        roundRectPath(ctx, W - 210, 52, 162, 34, 99); ctx.fillStyle = "rgba(245,166,35,0.16)"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#f5a623"; ctx.stroke();
+        ctx.fillStyle = "#f5a623"; ctx.font = "700 14px Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("💾 " + hdd.name, W - 129, 74);
+
+        const finishDrawing = (imgObj) => {
+          const tx = 48, ty = 112, tw = W - 96, th = 360;
+          roundRectPath(ctx, tx, ty, tw, th, 14); ctx.fillStyle = "#0b0c0f"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#343946"; ctx.stroke();
+          if (imgObj) drawCoverImage(ctx, imgObj, tx, ty, tw, th, p.thumbAdj);
+          else { ctx.fillStyle = "#4b5266"; ctx.font = "700 48px Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("🖼️", tx + tw / 2, ty + th / 2 + 12); }
+          roundRectPath(ctx, tx + tw - 165, ty + th - 56, 148, 42, 10); ctx.fillStyle = "rgba(14,15,18,0.92)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#f5a623"; ctx.stroke();
+          ctx.fillStyle = "#f5a623"; ctx.font = "800 22px Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText(fmtSize(p.sizeGB), tx + tw - 91, ty + th - 27);
+          ctx.textAlign = "left"; ctx.fillStyle = "#f5a623"; ctx.font = "700 18px Arial, sans-serif"; ctx.fillText("📸 " + studio.name, 48, 514);
+          ctx.fillStyle = "#f2f4f8"; ctx.font = "800 32px Arial, sans-serif"; ctx.fillText(String(p.name || "").slice(0, 30), 48, 558);
+          roundRectPath(ctx, 48, 578, 175, 34, 99); ctx.fillStyle = "rgba(96,165,250,0.16)"; ctx.fill();
+          ctx.fillStyle = "#60a5fa"; ctx.font = "700 14px Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText(p.type || "Work", 135, 600);
+          roundRectPath(ctx, 236, 578, 145, 34, 99); ctx.fillStyle = p.status === "Delivered" ? "rgba(34,197,94,0.18)" : "rgba(248,113,113,0.18)"; ctx.fill();
+          ctx.fillStyle = p.status === "Delivered" ? "#22c55e" : "#f87171"; ctx.fillText(p.status || "Pending", 308, 600);
+          const tot = Number(p.totalAmt) || 0, paid = Number(p.paidAmt) || 0, bal = projBal(p);
+          roundRectPath(ctx, 48, 636, W - 96, 98, 14); ctx.fillStyle = "#0e0f12"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#2b303c"; ctx.stroke();
+          const colW = (W - 96) / 3;
+          [{ lbl: "TOTAL AMOUNT", val: fmtINR(tot), col: "#f2f4f8" }, { lbl: "PAID", val: fmtINR(paid), col: "#22c55e" }, { lbl: "BALANCE DUE", val: fmtINR(bal), col: bal > 0 ? "#f87171" : "#22c55e" }].forEach((item, idx) => {
+            const cx = 48 + colW * idx + colW / 2;
+            ctx.textAlign = "center"; ctx.fillStyle = "#9aa0ae"; ctx.font = "700 12px Arial, sans-serif"; ctx.fillText(item.lbl, cx, 668);
+            ctx.fillStyle = item.col; ctx.font = "800 28px Arial, sans-serif"; ctx.fillText(item.val, cx, 710);
+          });
+          roundRectPath(ctx, 48, 756, W - 96, 86, 14); ctx.fillStyle = "rgba(245,166,35,0.14)"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(245,166,35,0.5)"; ctx.stroke();
+          ctx.textAlign = "center"; ctx.fillStyle = "#f5a623"; ctx.font = "800 17px Arial, sans-serif";
+          ctx.fillText(bal > 0 ? `Data: ${fmtSize(p.sizeGB)}  •  Payment Due: ${fmtINR(bal)}` : `Data: ${fmtSize(p.sizeGB)}  •  Ready for Editing`, W / 2, 792);
+          ctx.fillStyle = "#f2f4f8"; ctx.font = "600 15px Arial, sans-serif"; ctx.fillText("Jald hi payment dekar editing karwa lein. — DHT STUDIO", W / 2, 822);
+          c.toBlob((blob) => cb(blob, c.toDataURL("image/png")), "image/png");
+        };
+        if (p.thumb) { const im = new Image(); im.onload = () => finishDrawing(im); im.onerror = () => finishDrawing(null); im.src = p.thumb; }
+        else finishDrawing(null);
+      }
+      function openProjectShareModal(hdd, studio, p) {
+        const msg = buildProjectNoticeMsg(hdd, studio, p); $("hdd_shMsgText").value = msg;
+        lastShareFileName = `DHT_${(p.name || "Project").replace(/[^a-zA-Z0-9_-]/g, "_")}.png`;
+        const ph = cleanPhone(studio.phone);
+        const setHref = (txt) => { $("hdd_shBtnOpenWA").href = ph ? `https://wa.me/${ph}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`; };
+        setHref(msg); $("hdd_shMsgText").oninput = () => setHref($("hdd_shMsgText").value);
+        generateProjectCardBlob(hdd, studio, p, (blob, dataUrl) => {
+          lastShareBlob = blob; $("hdd_shCardPreview").src = dataUrl;
+          let canShare = false;
+          try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], lastShareFileName, { type: "image/png" })] })); } catch (_) {}
+          $("hdd_shBtnWebShare").style.display = canShare ? "inline-flex" : "none";
+          $("hdd_shareModal").classList.add("open");
+        });
+      }
+      $("hdd_shBtnCopyMsg").onclick = () => { const ta = $("hdd_shMsgText"); ta.select(); try { document.execCommand("copy"); } catch (_) {} toast("Notice message copied!"); };
+      $("hdd_shBtnDownload").onclick = () => { if (!lastShareBlob) return; const a = document.createElement("a"); a.href = URL.createObjectURL(lastShareBlob); a.download = lastShareFileName; a.click(); toast("PNG card saved!"); };
+      $("hdd_shBtnCopyImg").onclick = async () => {
+        if (!lastShareBlob) return;
+        try {
+          if (navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ "image/png": lastShareBlob })]); toast("Photo copied! WhatsApp Web mein Ctrl+V karein."); }
+          else toast("Copy Photo supported nahi hai — Save PNG use karein.");
+        } catch (_) { toast("Save PNG dabakar WhatsApp par bhej dein."); }
+      };
+      $("hdd_shBtnWebShare").onclick = async () => {
+        if (!lastShareBlob) return;
+        try { await navigator.share({ title: "DHT STUDIO Notice", text: $("hdd_shMsgText").value, files: [new File([lastShareBlob], lastShareFileName, { type: "image/png" })] }); } catch (_) {}
+      };
+
+      $("hdd_globalSearch").oninput = (e) => { searchQuery = e.target.value; $("hdd_btnClearSearch").style.display = searchQuery ? "block" : "none"; renderAll(); };
+      $("hdd_btnClearSearch").onclick = () => { searchQuery = ""; $("hdd_globalSearch").value = ""; $("hdd_btnClearSearch").style.display = "none"; renderAll(); };
+      root.querySelectorAll("#hdd_typeChips .chip").forEach(ch => ch.onclick = () => {
+        typeFilter = ch.dataset.type; root.querySelectorAll("#hdd_typeChips .chip").forEach(x => x.classList.toggle("active", x === ch)); renderAll();
+      });
+      root.querySelectorAll("#hdd_statusChips .chip").forEach(ch => ch.onclick = () => {
+        statusFilter = ch.dataset.status; root.querySelectorAll("#hdd_statusChips .chip").forEach(x => x.classList.toggle("st-active", x === ch)); renderAll();
+      });
+
+      $("hdd_btnExportCsv").onclick = () => {
+        const rows = [["HDD", "Studio", "Phone", "Project", "Size_GB", "Type", "Status", "Date", "Total_INR", "Paid_INR", "Balance_INR", "Note"]];
+        const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        db.hdds.forEach(h => (h.studios || []).forEach(st => (st.projects || []).forEach(p => {
+          rows.push([h.name, st.name, st.phone || "", p.name, p.sizeGB || 0, p.type, p.status, p.date || "", Number(p.totalAmt) || 0, Number(p.paidAmt) || 0, projBal(p), p.note || ""]);
+        })));
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.map(r => r.map(q).join(",")).join("\n")], { type: "text/csv;charset=utf-8;" }));
+        a.download = `DHT_Studio_Data_Report_${todayISO()}.csv`; a.click(); toast(t("tCsv"));
+      };
+      $("hdd_btnPrintA4").onclick = () => {
+        let totalProj = 0, totalGB = 0, totalPaid = 0, totalDue = 0, tbody = "";
+        db.hdds.forEach(h => (h.studios || []).forEach(st => (st.projects || []).forEach(p => {
+          totalProj++; totalGB += Number(p.sizeGB) || 0;
+          const tot = Number(p.totalAmt) || 0, paid = Number(p.paidAmt) || 0, bal = projBal(p);
+          totalPaid += paid; totalDue += bal;
+          tbody += `<tr><td>${esc(h.name)}</td><td>${esc(st.name)}</td><td>${esc(p.name)}</td><td>${esc(p.type)}</td><td>${esc(p.status)}</td><td class="num">${fmtSize(p.sizeGB)}</td><td class="num">${fmtINR(tot)}</td><td class="num">${fmtINR(paid)}</td><td class="num"><strong>${fmtINR(bal)}</strong></td></tr>`;
+        })));
+        $("hdd_printReport").innerHTML = `
+          <div class="pr-head"><div><h1 class="pr-title">DHT STUDIO — HDD &amp; Studio Data Report</h1><div class="pr-sub">Generated on: ${todayISO()}</div></div><div style="font-size:11px;font-weight:700;">dhtstudio.in</div></div>
+          <div class="pr-summary">
+            <div class="pr-box"><span>Total Projects</span><strong>${totalProj}</strong></div>
+            <div class="pr-box"><span>Total Data</span><strong>${fmtSize(totalGB)}</strong></div>
+            <div class="pr-box"><span>Total Paid</span><strong>${fmtINR(totalPaid)}</strong></div>
+            <div class="pr-box"><span>Total Balance Due</span><strong>${fmtINR(totalDue)}</strong></div>
+          </div>
+          <table class="pr-table"><thead><tr><th>HDD</th><th>Studio</th><th>Project</th><th>Type</th><th>Status</th><th class="num">Size</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
+          <tbody>${tbody || '<tr><td colspan="9" style="text-align:center;">No projects found.</td></tr>'}</tbody></table>
+        `;
+        window.print();
+      };
+      $("hdd_btnCopyWA").onclick = () => {
+        const lines = ["*DHT STUDIO — HDD Data & Balance Report*"];
+        db.hdds.forEach(h => {
+          lines.push(`\n*💾 ${h.name}* (${fmtSize(hddUsedGB(h))} / ${fmtSize(h.capGB)})`);
+          (h.studios || []).forEach(st => {
+            const due = studioDueAmt(st);
+            lines.push(`  *📸 ${st.name}*${due > 0 ? ` [Due: ${fmtINR(due)}]` : ""}:`);
+            (st.projects || []).forEach(p => {
+              const bal = projBal(p);
+              lines.push(`   • ${p.name} — ${fmtSize(p.sizeGB)} | ${p.type} (${p.status})${bal > 0 ? ` | Bal: ${fmtINR(bal)}` : ""}`);
+            });
+          });
+        });
+        const ta = document.createElement("textarea"); ta.value = lines.join("\n"); document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (_) {} ta.remove(); toast(t("tWA"));
+      };
+      $("hdd_btnExportJson").onclick = () => {
+        let albumData = [], videoData = [];
+        try { albumData = JSON.parse(localStorage.getItem("dht_album_dashboard_16pt_v2") || "[]"); } catch (_) {}
+        try { videoData = JSON.parse(localStorage.getItem("dht_video_mixing_dashboard_v1") || "[]"); } catch (_) {}
+        const allInOne = {
+          type: "DHT_ALL_IN_ONE_BACKUP",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          lang,
+          hddData: db,
+          albumData: Array.isArray(albumData) ? albumData : [],
+          videoData: Array.isArray(videoData) ? videoData : []
+        };
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(allInOne, null, 2)], { type: "application/json" }));
+        a.download = `DHT_All_In_One_Backup_${todayISO()}.json`;
+        a.click();
+        toast(t("tAllExported"));
+      };
+      $("hdd_btnImportJson").onclick = () => $("hdd_importFile").click();
+      $("hdd_importFile").onchange = (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && parsed.type === "DHT_ALL_IN_ONE_BACKUP") {
+              if (parsed.hddData && Array.isArray(parsed.hddData.hdds)) {
+                db = parsed.hddData;
+                selHddId = db.hdds[0] ? db.hdds[0].id : null;
+                selStudioId = null;
+                saveDB();
+              }
+              if (Array.isArray(parsed.albumData)) {
+                localStorage.setItem("dht_album_dashboard_16pt_v2", JSON.stringify(parsed.albumData));
+              }
+              if (Array.isArray(parsed.videoData)) {
+                localStorage.setItem("dht_video_mixing_dashboard_v1", JSON.stringify(parsed.videoData));
+              }
+              if (parsed.lang && I18N[parsed.lang]) {
+                applyLanguage(parsed.lang);
+              } else {
+                renderAll();
+              }
+              if (typeof window.dhtReloadAlbum === "function") window.dhtReloadAlbum();
+              if (typeof window.dhtReloadVideo === "function") window.dhtReloadVideo();
+              toast(t("tAllRestored"));
+            } else if (parsed && Array.isArray(parsed.hdds)) {
+              db = parsed;
+              selHddId = db.hdds[0] ? db.hdds[0].id : null;
+              selStudioId = null;
+              saveDB();
+              renderAll();
+              toast(t("tRestored"));
+            }
+          } catch (_) {
+            toast("Invalid backup JSON file!");
+          }
+        };
+        r.readAsText(f); e.target.value = "";
+      };
+
+      function applyLanguage(l) {
+        if (!I18N[l]) return; lang = l;
+        try { localStorage.setItem(LANG_KEY, l); } catch (_) {}
+        root.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === l));
+        root.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.getAttribute("data-i18n")); });
+        root.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.getAttribute("data-i18n-ph")); });
+        renderAll();
+      }
+      root.querySelectorAll(".lang-btn").forEach(b => b.onclick = () => applyLanguage(b.dataset.lang));
+      $("hdd_stStudiosCard").onclick = (e) => { if (e.target.closest(".sd-item")) return; $("hdd_stStudiosCard").classList.toggle("open"); };
+      document.addEventListener("click", (e) => { if (!e.target.closest("#hdd_stStudiosCard")) $("hdd_stStudiosCard").classList.remove("open"); });
+      applyLanguage(lang);
+    })();
+
+    /* ---------- MODULE 2: ALBUM DASHBOARD ---------- */
+    (function () {
+      "use strict";
+      const root = document.getElementById("mod-album");
+      const $ = (id) => document.getElementById(id);
+      const STORE_KEY = "dht_album_dashboard_16pt_v2";
+      let rows = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+      let activeCameraman = null, activeCameramanLabel = "", activeWorkName = "ALL";
+
+      const todayStr = () => new Date().toISOString().split("T")[0];
+      const norm = (str) => String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const nextSerial = () => String(rows.length + 1).padStart(3, "0");
+      const getDue = (price, paid) => Math.max(0, (Number(price) || 0) - (Number(paid) || 0));
+
+      root.querySelectorAll("[data-alb-tab]").forEach(btn => {
+        btn.onclick = () => {
+          root.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
+          root.querySelectorAll(".main-tab-btn").forEach(b => b.classList.remove("active"));
+          $(btn.dataset.albTab).classList.add("active"); btn.classList.add("active");
+          if (btn.dataset.albTab === "alb_dailyTab") renderDailyDashboard();
+        };
+      });
+      root.querySelectorAll('.check-item input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener("change", () => cb.parentElement.classList.toggle("checked", cb.checked));
+      });
+
+      function saveStore() { localStorage.setItem(STORE_KEY, JSON.stringify(rows)); updateStats(); renderCameramanDropdown(); renderSelectedCameramanBar(); renderDailyDashboard(); }
+      function getPageDiffHtml(promised, actual) {
+        const p = Number(promised), a = Number(actual);
+        if (!promised && !actual) return "-";
+        if (promised && !actual) return `${p}P`;
+        if (!promised && actual) return `${a}P`;
+        const diff = a - p;
+        return diff === 0 ? `${p}/${a} <span class="badge b-ok">OK</span>` : diff > 0 ? `${p}/${a} <span class="badge b-warn">+${diff} Extra</span>` : `${p}/${a} <span class="badge b-info">${diff} Kam</span>`;
+      }
+      function updateStats() {
+        $("alb_stTotal").textContent = rows.length;
+        $("alb_stRetouch").textContent = rows.filter(r => r.c_retouch).length;
+        $("alb_stWork").textContent = rows.filter(r => r.c_work && !r.c_complete).length;
+        $("alb_stComplete").textContent = rows.filter(r => r.c_complete).length;
+        $("alb_stPaid").textContent = "₹" + rows.reduce((s, r) => s + (Number(r.paid) || 0), 0).toLocaleString("en-IN");
+        $("alb_stDue").textContent = "₹" + rows.reduce((s, r) => s + getDue(r.price, r.paid), 0).toLocaleString("en-IN");
+      }
+      function renderCameramanDropdown() {
+        const map = {};
+        rows.forEach(r => { const raw = (r.cameraman || "").trim(); if (!raw) return; const k = norm(raw); if (!map[k]) map[k] = { label: raw, count: 0 }; map[k].count++; });
+        const list = Object.entries(map).sort((a, b) => a[1].label.localeCompare(b[1].label));
+        $("alb_cmUniqueCount").textContent = list.length;
+        const hoverEl = $("alb_cmHoverList"), datalist = $("alb_cameramanSuggestions");
+        if (!list.length) { hoverEl.innerHTML = `<div style="padding:10px; font-size:12px; color:var(--muted); text-align:center;">Abhi koi cameraman nahi hai</div>`; datalist.innerHTML = ""; return; }
+        hoverEl.innerHTML = "";
+        list.forEach(([key, info]) => {
+          const item = document.createElement("div"); item.className = "cm-item";
+          item.innerHTML = `<span>${info.label}</span><span class="cm-count">${info.count}</span>`;
+          item.onclick = () => selectCameraman(key, info.label); hoverEl.appendChild(item);
+        });
+        datalist.innerHTML = list.map(([, info]) => `<option value="${info.label}">`).join("");
+      }
+      function selectCameraman(key, label) { activeCameraman = key; activeCameramanLabel = label; activeWorkName = "ALL"; renderSelectedCameramanBar(); renderTable(); }
+      function clearCameramanFilter() { activeCameraman = null; activeCameramanLabel = ""; activeWorkName = "ALL"; renderSelectedCameramanBar(); renderTable(); }
+      $("alb_btnClearCM").onclick = clearCameramanFilter;
+
+      function renderSelectedCameramanBar() {
+        const bar = $("alb_cmSelectedBar"); if (!activeCameraman) { bar.classList.remove("active"); return; }
+        const cmRows = rows.filter(r => norm(r.cameraman) === activeCameraman); if (!cmRows.length) { clearCameramanFilter(); return; }
+        bar.classList.add("active");
+        $("alb_cmSelectedTitle").textContent = `Cameraman: ${activeCameramanLabel} | Total ${cmRows.length} Works | Total Due: ₹${cmRows.reduce((s, r) => s + getDue(r.price, r.paid), 0)}`;
+        const workMap = {}; cmRows.forEach(r => { const wn = (r.workName || "Untitled Work").trim(); workMap[wn] = (workMap[wn] || 0) + 1; });
+        const pills = $("alb_cmWorkPills"); pills.innerHTML = "";
+        const allBtn = document.createElement("button"); allBtn.type = "button"; allBtn.className = "work-pill" + (activeWorkName === "ALL" ? " active" : "");
+        allBtn.textContent = `All Works (${cmRows.length})`; allBtn.onclick = () => { activeWorkName = "ALL"; renderSelectedCameramanBar(); renderTable(); }; pills.appendChild(allBtn);
+        Object.entries(workMap).forEach(([wn, cnt]) => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "work-pill" + (activeWorkName === wn ? " active" : "");
+          b.textContent = `${wn} (${cnt})`; b.onclick = () => { activeWorkName = wn; renderSelectedCameramanBar(); renderTable(); }; pills.appendChild(b);
+        });
+      }
+      function buildShareText(cmRows, cmLabel) {
+        let totalPrice = 0, totalPaid = 0, totalDue = 0;
+        const lines = [`*DHT STUDIO — Work Summary*`, `*Cameraman:* ${cmLabel}`, ``];
+        cmRows.forEach((r, i) => {
+          const pr = Number(r.price) || 0, pd = Number(r.paid) || 0, du = Math.max(0, pr - pd);
+          totalPrice += pr; totalPaid += pd; totalDue += du;
+          const status = r.c_print ? "Sent to Print" : r.c_complete ? "Design Complete" : r.c_work ? "Work Running" : r.c_retouch ? "Photo Retouch" : "Pending";
+          lines.push(`${i+1}. *${r.workName || "Album"}* (${r.couple || "-"}) | Page: ${r.pagesActual || r.pagesPromised || "-"} | Price: ₹${pr} | Paid: ₹${pd} | Due: ₹${du} | Status: ${status}`);
+        });
+        lines.push(``, `*Total Price:* ₹${totalPrice}`, `*Total Paid:* ₹${totalPaid}`, `*Total Due (Baki):* ₹${totalDue}`);
+        return lines.join("\n");
+      }
+      $("alb_btnShareWA").onclick = () => { if (activeCameraman) window.open("https://wa.me/?text=" + encodeURIComponent(buildShareText(rows.filter(r => norm(r.cameraman) === activeCameraman), activeCameramanLabel)), "_blank"); };
+      $("alb_btnCopySum").onclick = () => {
+        if (!activeCameraman) return;
+        const ta = document.createElement("textarea"); ta.value = buildShareText(rows.filter(r => norm(r.cameraman) === activeCameraman), activeCameramanLabel);
+        document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_) {} ta.remove(); alert("Work summary copy ho gaya! WhatsApp par paste kar sakte hain.");
+      };
+      function resetForm() {
+        $("alb_editId").value = ""; $("alb_formTitle").textContent = "Naya Album Entry Karein";
+        $("alb_f_serial").value = ""; $("alb_f_entryDate").value = todayStr(); $("alb_f_cameraman").value = ""; $("alb_f_workName").value = "";
+        $("alb_f_couple").value = ""; $("alb_f_weddingDate").value = ""; $("alb_f_textLang").value = "Hindi"; $("alb_f_price").value = "";
+        $("alb_f_paid").value = ""; $("alb_f_pagesPromised").value = ""; $("alb_f_pagesActual").value = ""; $("alb_f_paper").value = "Glossy";
+        $("alb_f_cover").value = ""; $("alb_f_feedback").value = "Waiting Review"; $("alb_f_deliverDate").value = "";
+        ["retouch","work","complete","pdf","whatsapp","print"].forEach(k => { const cb = $("alb_c_" + k); cb.checked = false; cb.parentElement.classList.remove("checked"); });
+      }
+      $("alb_btnSave").onclick = () => {
+        const editId = $("alb_editId").value, cameraman = $("alb_f_cameraman").value.trim(), couple = $("alb_f_couple").value.trim();
+        if (!cameraman && !couple) { alert("Kam se kam Cameraman Name ya Bride & Groom Name bharein."); return; }
+        const entry = {
+          id: editId || Date.now().toString(), serial: $("alb_f_serial").value.trim() || nextSerial(), entryDate: $("alb_f_entryDate").value || todayStr(),
+          cameraman, workName: $("alb_f_workName").value.trim(), couple, weddingDate: $("alb_f_weddingDate").value, textLang: $("alb_f_textLang").value,
+          price: $("alb_f_price").value.trim(), paid: $("alb_f_paid").value.trim(), pagesPromised: $("alb_f_pagesPromised").value.trim(),
+          pagesActual: $("alb_f_pagesActual").value.trim(), paper: $("alb_f_paper").value, cover: $("alb_f_cover").value.trim(),
+          feedback: $("alb_f_feedback").value, deliverDate: $("alb_f_deliverDate").value,
+          c_retouch: $("alb_c_retouch").checked, c_work: $("alb_c_work").checked, c_complete: $("alb_c_complete").checked,
+          c_pdf: $("alb_c_pdf").checked, c_whatsapp: $("alb_c_whatsapp").checked, c_print: $("alb_c_print").checked
+        };
+        if (editId) { const idx = rows.findIndex(r => r.id === editId); if (idx > -1) rows[idx] = entry; } else rows.unshift(entry);
+        saveStore(); resetForm(); renderTable();
+      };
+      $("alb_btnReset").onclick = resetForm;
+      function editRow(id) {
+        const r = rows.find(x => x.id === id); if (!r) return;
+        $("alb_editId").value = r.id; $("alb_formTitle").textContent = "Edit Entry: #" + r.serial;
+        $("alb_f_serial").value = r.serial || ""; $("alb_f_entryDate").value = r.entryDate || todayStr(); $("alb_f_cameraman").value = r.cameraman || "";
+        $("alb_f_workName").value = r.workName || ""; $("alb_f_couple").value = r.couple || ""; $("alb_f_weddingDate").value = r.weddingDate || "";
+        $("alb_f_textLang").value = r.textLang || "Hindi"; $("alb_f_price").value = r.price || ""; $("alb_f_paid").value = r.paid || "";
+        $("alb_f_pagesPromised").value = r.pagesPromised || ""; $("alb_f_pagesActual").value = r.pagesActual || ""; $("alb_f_paper").value = r.paper || "Glossy";
+        $("alb_f_cover").value = r.cover || ""; $("alb_f_feedback").value = r.feedback || "Waiting Review"; $("alb_f_deliverDate").value = r.deliverDate || "";
+        ["retouch","work","complete","pdf","whatsapp","print"].forEach(k => { const cb = $("alb_c_" + k); cb.checked = !!r["c_" + k]; cb.parentElement.classList.toggle("checked", cb.checked); });
+        root.querySelector('[data-alb-tab="alb_mainTab"]').click(); window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      const fbBadge = (fb) => fb === "Party Accha Hai" ? "badge b-ok" : (fb === "Correction Krna H" || fb === "Photo Add Krna H") ? "badge b-warn" : "badge b-info";
+      function renderTable() {
+        const q = $("alb_searchInput").value.toLowerCase(), fbFilter = $("alb_filterFeedback").value, tbody = $("alb_tableBody");
+        const filtered = rows.filter(r => {
+          if (activeCameraman && norm(r.cameraman) !== activeCameraman) return false;
+          if (activeCameraman && activeWorkName !== "ALL" && (r.workName || "Untitled Work").trim() !== activeWorkName) return false;
+          return ((r.serial||"").toLowerCase().includes(q) || (r.cameraman||"").toLowerCase().includes(q) || (r.workName||"").toLowerCase().includes(q) || (r.couple||"").toLowerCase().includes(q)) && (fbFilter === "ALL" || r.feedback === fbFilter);
+        });
+        $("alb_tableHeading").textContent = activeCameraman ? `${activeCameramanLabel} — ${activeWorkName === "ALL" ? "All Works" : activeWorkName}` : "All Album Records";
+        $("alb_showingCount").textContent = `Showing ${filtered.length} of ${rows.length} entries`;
+        tbody.innerHTML = "";
+        if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="21" class="center" style="padding:28px; color:var(--muted);">Koi matching album entry nahi mili.</td></tr>`; return; }
+        filtered.forEach(r => {
+          const due = getDue(r.price, r.paid), tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${r.serial || "-"}</strong></td><td>${r.entryDate || "-"}</td>
+            <td>${r.cameraman ? `<span class="cm-link">${r.cameraman}</span>` : "-"}</td>
+            <td>${r.workName || "-"}</td><td>${r.couple || "-"}</td><td>${r.weddingDate || "-"}</td><td>${r.textLang || "-"}</td><td>₹${r.price || "0"}</td>
+            <td><span style="color:#34d399;font-weight:700;">₹${r.paid || "0"}</span> / <span style="color:${due>0?"#f87171":"#94a3b8"};font-weight:700;">₹${due}</span></td>
+            <td>${getPageDiffHtml(r.pagesPromised, r.pagesActual)}</td><td>${r.paper || "-"}</td><td>${r.cover || "-"}</td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_retouch" ${r.c_retouch?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_work" ${r.c_work?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_complete" ${r.c_complete?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_pdf" ${r.c_pdf?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_whatsapp" ${r.c_whatsapp?"checked":""}></td>
+            <td><span class="${fbBadge(r.feedback)}">${r.feedback}</span></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_print" ${r.c_print?"checked":""}></td>
+            <td>${r.deliverDate || "-"}</td>
+            <td class="no-print center" style="white-space:nowrap;">
+              <button type="button" class="btn btn-wa btn-small act-wa">WA</button>
+              <button type="button" class="btn btn-secondary btn-small act-ed">Edit</button>
+              <button type="button" class="btn btn-danger act-del">Del</button>
+            </td>`;
+          const cmLink = tr.querySelector(".cm-link"); if (cmLink) cmLink.onclick = () => selectCameraman(norm(r.cameraman), r.cameraman);
+          tr.querySelectorAll(".tbl-chk").forEach(cb => cb.onchange = () => { r[cb.dataset.k] = cb.checked; saveStore(); });
+          tr.querySelector(".act-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(buildShareText([r], r.cameraman || "Client")), "_blank");
+          tr.querySelector(".act-ed").onclick = () => editRow(r.id);
+          tr.querySelector(".act-del").onclick = () => { if (!confirm("Is entry ko delete karna chahte hain?")) return; rows = rows.filter(x => x.id !== r.id); saveStore(); renderTable(); };
+          tbody.appendChild(tr);
+        });
+      }
+      $("alb_searchInput").oninput = renderTable; $("alb_filterFeedback").onchange = renderTable;
+      function renderDailyDashboard() {
+        const dateVal = $("alb_dailyDateInput").value || todayStr(), dailyRows = rows.filter(r => (r.entryDate || "") === dateVal);
+        $("alb_dTotal").textContent = dailyRows.length; $("alb_dRetouch").textContent = dailyRows.filter(r => r.c_retouch).length;
+        $("alb_dWork").textContent = dailyRows.filter(r => r.c_work && !r.c_complete).length; $("alb_dComplete").textContent = dailyRows.filter(r => r.c_complete).length;
+        $("alb_dPrint").textContent = dailyRows.filter(r => r.c_print).length;
+        $("alb_dPaid").textContent = "₹" + dailyRows.reduce((s, r) => s + (Number(r.paid) || 0), 0).toLocaleString("en-IN");
+        const tbody = $("alb_dailyTableBody"); tbody.innerHTML = "";
+        if (!dailyRows.length) { tbody.innerHTML = `<tr><td colspan="13" class="center" style="padding:24px; color:var(--muted);">Is date (${dateVal}) par koi work entry nahi hai.</td></tr>`; return; }
+        dailyRows.forEach(r => {
+          const due = getDue(r.price, r.paid), tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${r.serial || "-"}</strong></td><td>${r.cameraman || "-"}</td><td>${r.workName || "-"}</td><td>${r.couple || "-"}</td>
+            <td>${getPageDiffHtml(r.pagesPromised, r.pagesActual)}</td>
+            <td>₹${r.price || 0} / <span style="color:#34d399;">₹${r.paid || 0}</span> / <span style="color:${due>0?"#f87171":"#94a3b8"};">₹${due}</span></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_retouch" ${r.c_retouch?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_work" ${r.c_work?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_complete" ${r.c_complete?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_pdf" ${r.c_pdf?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_print" ${r.c_print?"checked":""}></td>
+            <td><span class="${fbBadge(r.feedback)}">${r.feedback}</span></td>
+            <td class="no-print center"><button type="button" class="btn btn-wa btn-small act-wa">WA</button></td>`;
+          tr.querySelectorAll(".tbl-chk").forEach(cb => cb.onchange = () => { r[cb.dataset.k] = cb.checked; saveStore(); renderTable(); });
+          tr.querySelector(".act-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(buildShareText([r], r.cameraman || "Client")), "_blank");
+          tbody.appendChild(tr);
+        });
+      }
+      $("alb_dailyDateInput").onchange = renderDailyDashboard;
+      $("alb_btnDailyToday").onclick = () => { $("alb_dailyDateInput").value = todayStr(); renderDailyDashboard(); };
+      $("alb_btnExport").onclick = () => {
+        if (!rows.length) { alert("Export karne ke liye koi data nahi hai."); return; }
+        const headers = ["01-Serial","Entry Date","02-Cameraman","03-Work Name","04-Bride & Groom","05-Wedding Date","06-Text Used","07-Design Price","Paid Amount","Due Amount","Pages Promised","Pages Actual","08-Glossy/NTR","09-Cover","Photo Retouch Tik","10-Work Tik","11-Complete Tik","12-PDF/Flipbook Tik","13-WhatsApp Client Tik","14-Party Feedback","15-Send Print","16-Deliver Final Date"];
+        const csv = [headers.join(",")];
+        rows.forEach(r => csv.push([r.serial,r.entryDate,r.cameraman,r.workName,r.couple,r.weddingDate,r.textLang,r.price,r.paid||0,getDue(r.price,r.paid),r.pagesPromised,r.pagesActual,r.paper,r.cover,r.c_retouch?"YES":"NO",r.c_work?"YES":"NO",r.c_complete?"YES":"NO",r.c_pdf?"YES":"NO",r.c_whatsapp?"YES":"NO",r.feedback,r.c_print?"YES":"NO",r.deliverDate].map(v => `"${String(v||"").replace(/"/g,'""')}"`).join(",")));
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "DHT_Album_Design_Dashboard.csv"; a.click();
+      };
+      $("alb_f_entryDate").value = todayStr(); $("alb_dailyDateInput").value = todayStr();
+      window.dhtReloadAlbum = function () {
+        try { rows = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (_) { rows = []; }
+        if (!Array.isArray(rows)) rows = [];
+        activeCameraman = null; activeCameramanLabel = ""; activeWorkName = "ALL";
+        updateStats(); renderCameramanDropdown(); renderSelectedCameramanBar(); renderTable(); renderDailyDashboard();
+      };
+      updateStats(); renderCameramanDropdown(); renderTable(); renderDailyDashboard();
+    })();
+
+    /* ---------- MODULE 3: VIDEO MIXING DASHBOARD ---------- */
+    (function () {
+      "use strict";
+      const root = document.getElementById("mod-video");
+      const $ = (id) => document.getElementById(id);
+      const STORE_KEY = "dht_video_mixing_dashboard_v1";
+      let rows = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+      let activeCameraman = null, activeCameramanLabel = "", activeWorkName = "ALL";
+
+      const todayStr = () => new Date().toISOString().split("T")[0];
+      const norm = (str) => String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const nextSerial = () => "V" + String(rows.length + 1).padStart(3, "0");
+      const getDue = (price, paid) => Math.max(0, (Number(price) || 0) - (Number(paid) || 0));
+
+      root.querySelectorAll("[data-vid-tab]").forEach(btn => {
+        btn.onclick = () => {
+          root.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
+          root.querySelectorAll(".main-tab-btn").forEach(b => b.classList.remove("active"));
+          $(btn.dataset.vidTab).classList.add("active"); btn.classList.add("active");
+          if (btn.dataset.vidTab === "vid_dailyTab") renderDailyDashboard();
+        };
+      });
+      root.querySelectorAll('.check-item input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener("change", () => cb.parentElement.classList.toggle("checked", cb.checked));
+      });
+      function saveStore() { localStorage.setItem(STORE_KEY, JSON.stringify(rows)); updateStats(); renderCameramanDropdown(); renderSelectedCameramanBar(); renderDailyDashboard(); }
+      function updateStats() {
+        $("vid_stTotal").textContent = rows.length;
+        $("vid_stCopy").textContent = rows.filter(r => r.c_copy).length;
+        $("vid_stEdit").textContent = rows.filter(r => r.c_edit && !r.c_export).length;
+        $("vid_stExport").textContent = rows.filter(r => r.c_export).length;
+        $("vid_stPaid").textContent = "₹" + rows.reduce((s, r) => s + (Number(r.paid) || 0), 0).toLocaleString("en-IN");
+        $("vid_stDue").textContent = "₹" + rows.reduce((s, r) => s + getDue(r.price, r.paid), 0).toLocaleString("en-IN");
+      }
+      function renderCameramanDropdown() {
+        const map = {};
+        rows.forEach(r => { const raw = (r.cameraman || "").trim(); if (!raw) return; const k = norm(raw); if (!map[k]) map[k] = { label: raw, count: 0 }; map[k].count++; });
+        const list = Object.entries(map).sort((a, b) => a[1].label.localeCompare(b[1].label));
+        $("vid_cmUniqueCount").textContent = list.length;
+        const hoverEl = $("vid_cmHoverList"), datalist = $("vid_cameramanSuggestions");
+        if (!list.length) { hoverEl.innerHTML = `<div style="padding:10px; font-size:12px; color:var(--muted); text-align:center;">Abhi koi cameraman nahi hai</div>`; datalist.innerHTML = ""; return; }
+        hoverEl.innerHTML = "";
+        list.forEach(([key, info]) => {
+          const item = document.createElement("div"); item.className = "cm-item";
+          item.innerHTML = `<span>${info.label}</span><span class="cm-count">${info.count}</span>`;
+          item.onclick = () => selectCameraman(key, info.label); hoverEl.appendChild(item);
+        });
+        datalist.innerHTML = list.map(([, info]) => `<option value="${info.label}">`).join("");
+      }
+      function selectCameraman(key, label) { activeCameraman = key; activeCameramanLabel = label; activeWorkName = "ALL"; renderSelectedCameramanBar(); renderTable(); }
+      function clearCameramanFilter() { activeCameraman = null; activeCameramanLabel = ""; activeWorkName = "ALL"; renderSelectedCameramanBar(); renderTable(); }
+      $("vid_btnClearCM").onclick = clearCameramanFilter;
+
+      function renderSelectedCameramanBar() {
+        const bar = $("vid_cmSelectedBar"); if (!activeCameraman) { bar.classList.remove("active"); return; }
+        const cmRows = rows.filter(r => norm(r.cameraman) === activeCameraman); if (!cmRows.length) { clearCameramanFilter(); return; }
+        bar.classList.add("active");
+        $("vid_cmSelectedTitle").textContent = `Cameraman: ${activeCameramanLabel} | Total ${cmRows.length} Videos | Total Due: ₹${cmRows.reduce((s, r) => s + getDue(r.price, r.paid), 0)}`;
+        const workMap = {}; cmRows.forEach(r => { const wn = (r.workName || "Untitled Work").trim(); workMap[wn] = (workMap[wn] || 0) + 1; });
+        const pills = $("vid_cmWorkPills"); pills.innerHTML = "";
+        const allBtn = document.createElement("button"); allBtn.type = "button"; allBtn.className = "work-pill" + (activeWorkName === "ALL" ? " active" : "");
+        allBtn.textContent = `All Works (${cmRows.length})`; allBtn.onclick = () => { activeWorkName = "ALL"; renderSelectedCameramanBar(); renderTable(); }; pills.appendChild(allBtn);
+        Object.entries(workMap).forEach(([wn, cnt]) => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "work-pill" + (activeWorkName === wn ? " active" : "");
+          b.textContent = `${wn} (${cnt})`; b.onclick = () => { activeWorkName = wn; renderSelectedCameramanBar(); renderTable(); }; pills.appendChild(b);
+        });
+      }
+      function buildShareText(cmRows, cmLabel) {
+        let totalPrice = 0, totalPaid = 0, totalDue = 0;
+        const lines = [`*DHT STUDIO — Video Mixing Summary*`, `*Cameraman:* ${cmLabel}`, ``];
+        cmRows.forEach((r, i) => {
+          const pr = Number(r.price) || 0, pd = Number(r.paid) || 0, du = Math.max(0, pr - pd);
+          totalPrice += pr; totalPaid += pd; totalDue += du;
+          const status = r.c_delivered ? "Delivered" : r.c_export ? "Export Done" : r.c_edit ? "Editing Running" : r.c_copy ? "Data Copied" : "Pending";
+          lines.push(`${i+1}. *${r.workName || "Video"}* (${r.couple || "-"}) | HDD: ${r.hdd || "-"} | Song: ${r.songLang || "-"} | Price: ₹${pr} | Paid: ₹${pd} | Due: ₹${du} | Status: ${status}`);
+        });
+        lines.push(``, `*Total Price:* ₹${totalPrice}`, `*Total Paid:* ₹${totalPaid}`, `*Total Due (Baki):* ₹${totalDue}`);
+        return lines.join("\n");
+      }
+      $("vid_btnShareWA").onclick = () => { if (activeCameraman) window.open("https://wa.me/?text=" + encodeURIComponent(buildShareText(rows.filter(r => norm(r.cameraman) === activeCameraman), activeCameramanLabel)), "_blank"); };
+      $("vid_btnCopySum").onclick = () => {
+        if (!activeCameraman) return;
+        const ta = document.createElement("textarea"); ta.value = buildShareText(rows.filter(r => norm(r.cameraman) === activeCameraman), activeCameramanLabel);
+        document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_) {} ta.remove(); alert("Video summary copy ho gaya! WhatsApp par paste kar sakte hain.");
+      };
+      function resetForm() {
+        $("vid_editId").value = ""; $("vid_formTitle").textContent = "Naya Video Mixing Entry Karein";
+        $("vid_f_serial").value = ""; $("vid_f_entryDate").value = todayStr(); $("vid_f_cameraman").value = ""; $("vid_f_workName").value = "";
+        $("vid_f_couple").value = ""; $("vid_f_weddingDate").value = ""; $("vid_f_hdd").value = ""; $("vid_f_videoType").value = "Full Wedding (Traditional)";
+        $("vid_f_software").value = "EDIUS"; $("vid_f_songLang").value = "Hindi"; $("vid_f_price").value = ""; $("vid_f_paid").value = "";
+        $("vid_f_feedback").value = "Waiting Review"; $("vid_f_deliverDate").value = "";
+        ["copy","song","edit","teaser","export","whatsapp","delivered"].forEach(k => { const cb = $("vid_c_" + k); cb.checked = false; cb.parentElement.classList.remove("checked"); });
+      }
+      $("vid_btnSave").onclick = () => {
+        const editId = $("vid_editId").value, cameraman = $("vid_f_cameraman").value.trim(), couple = $("vid_f_couple").value.trim();
+        if (!cameraman && !couple) { alert("Kam se kam Cameraman Name ya Bride & Groom Name bharein."); return; }
+        const entry = {
+          id: editId || Date.now().toString(), serial: $("vid_f_serial").value.trim() || nextSerial(), entryDate: $("vid_f_entryDate").value || todayStr(),
+          cameraman, workName: $("vid_f_workName").value.trim(), couple, weddingDate: $("vid_f_weddingDate").value, hdd: $("vid_f_hdd").value.trim(),
+          videoType: $("vid_f_videoType").value, software: $("vid_f_software").value, songLang: $("vid_f_songLang").value,
+          price: $("vid_f_price").value.trim(), paid: $("vid_f_paid").value.trim(), feedback: $("vid_f_feedback").value, deliverDate: $("vid_f_deliverDate").value,
+          c_copy: $("vid_c_copy").checked, c_song: $("vid_c_song").checked, c_edit: $("vid_c_edit").checked, c_teaser: $("vid_c_teaser").checked,
+          c_export: $("vid_c_export").checked, c_whatsapp: $("vid_c_whatsapp").checked, c_delivered: $("vid_c_delivered").checked
+        };
+        if (editId) { const idx = rows.findIndex(r => r.id === editId); if (idx > -1) rows[idx] = entry; } else rows.unshift(entry);
+        saveStore(); resetForm(); renderTable();
+      };
+      $("vid_btnReset").onclick = resetForm;
+      function editRow(id) {
+        const r = rows.find(x => x.id === id); if (!r) return;
+        $("vid_editId").value = r.id; $("vid_formTitle").textContent = "Edit Entry: #" + r.serial;
+        $("vid_f_serial").value = r.serial || ""; $("vid_f_entryDate").value = r.entryDate || todayStr(); $("vid_f_cameraman").value = r.cameraman || "";
+        $("vid_f_workName").value = r.workName || ""; $("vid_f_couple").value = r.couple || ""; $("vid_f_weddingDate").value = r.weddingDate || "";
+        $("vid_f_hdd").value = r.hdd || ""; $("vid_f_videoType").value = r.videoType || "Full Wedding (Traditional)";
+        $("vid_f_software").value = r.software || "EDIUS"; $("vid_f_songLang").value = r.songLang || "Hindi";
+        $("vid_f_price").value = r.price || ""; $("vid_f_paid").value = r.paid || "";
+        $("vid_f_feedback").value = r.feedback || "Waiting Review"; $("vid_f_deliverDate").value = r.deliverDate || "";
+        ["copy","song","edit","teaser","export","whatsapp","delivered"].forEach(k => { const cb = $("vid_c_" + k); cb.checked = !!r["c_" + k]; cb.parentElement.classList.toggle("checked", cb.checked); });
+        root.querySelector('[data-vid-tab="vid_mainTab"]').click(); window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      const fbBadge = (fb) => fb === "Party Accha Hai" ? "badge b-ok" : (fb === "Song Change Krna H" || fb === "Correction Krna H") ? "badge b-warn" : "badge b-info";
+      function renderTable() {
+        const q = $("vid_searchInput").value.toLowerCase(), fbFilter = $("vid_filterFeedback").value, tbody = $("vid_tableBody");
+        const filtered = rows.filter(r => {
+          if (activeCameraman && norm(r.cameraman) !== activeCameraman) return false;
+          if (activeCameraman && activeWorkName !== "ALL" && (r.workName || "Untitled Work").trim() !== activeWorkName) return false;
+          return ((r.serial||"").toLowerCase().includes(q) || (r.cameraman||"").toLowerCase().includes(q) || (r.workName||"").toLowerCase().includes(q) || (r.couple||"").toLowerCase().includes(q) || (r.hdd||"").toLowerCase().includes(q)) && (fbFilter === "ALL" || r.feedback === fbFilter);
+        });
+        $("vid_tableHeading").textContent = activeCameraman ? `${activeCameramanLabel} — ${activeWorkName === "ALL" ? "All Video Works" : activeWorkName}` : "All Video Mixing Records";
+        $("vid_showingCount").textContent = `Showing ${filtered.length} of ${rows.length} entries`;
+        tbody.innerHTML = "";
+        if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="22" class="center" style="padding:28px; color:var(--muted);">Koi matching video entry nahi mili.</td></tr>`; return; }
+        filtered.forEach(r => {
+          const due = getDue(r.price, r.paid), tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${r.serial || "-"}</strong></td><td>${r.entryDate || "-"}</td>
+            <td>${r.cameraman ? `<span class="cm-link">${r.cameraman}</span>` : "-"}</td>
+            <td>${r.workName || "-"}</td><td>${r.couple || "-"}</td><td>${r.weddingDate || "-"}</td>
+            <td>${r.hdd || "-"}</td><td>${r.videoType || "-"}</td><td>${r.software || "-"}</td><td>${r.songLang || "-"}</td><td>₹${r.price || "0"}</td>
+            <td><span style="color:#34d399;font-weight:700;">₹${r.paid || "0"}</span> / <span style="color:${due>0?"#f87171":"#94a3b8"};font-weight:700;">₹${due}</span></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_copy" ${r.c_copy?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_song" ${r.c_song?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_edit" ${r.c_edit?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_teaser" ${r.c_teaser?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_export" ${r.c_export?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_whatsapp" ${r.c_whatsapp?"checked":""}></td>
+            <td><span class="${fbBadge(r.feedback)}">${r.feedback}</span></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_delivered" ${r.c_delivered?"checked":""}></td>
+            <td>${r.deliverDate || "-"}</td>
+            <td class="no-print center" style="white-space:nowrap;">
+              <button type="button" class="btn btn-wa btn-small act-wa">WA</button>
+              <button type="button" class="btn btn-secondary btn-small act-ed">Edit</button>
+              <button type="button" class="btn btn-danger act-del">Del</button>
+            </td>`;
+          const cmLink = tr.querySelector(".cm-link"); if (cmLink) cmLink.onclick = () => selectCameraman(norm(r.cameraman), r.cameraman);
+          tr.querySelectorAll(".tbl-chk").forEach(cb => cb.onchange = () => { r[cb.dataset.k] = cb.checked; saveStore(); });
+          tr.querySelector(".act-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(buildShareText([r], r.cameraman || "Client")), "_blank");
+          tr.querySelector(".act-ed").onclick = () => editRow(r.id);
+          tr.querySelector(".act-del").onclick = () => { if (!confirm("Is entry ko delete karna chahte hain?")) return; rows = rows.filter(x => x.id !== r.id); saveStore(); renderTable(); };
+          tbody.appendChild(tr);
+        });
+      }
+      $("vid_searchInput").oninput = renderTable; $("vid_filterFeedback").onchange = renderTable;
+      function renderDailyDashboard() {
+        const dateVal = $("vid_dailyDateInput").value || todayStr(), dailyRows = rows.filter(r => (r.entryDate || "") === dateVal);
+        $("vid_dTotal").textContent = dailyRows.length; $("vid_dCopy").textContent = dailyRows.filter(r => r.c_copy).length;
+        $("vid_dEdit").textContent = dailyRows.filter(r => r.c_edit && !r.c_export).length; $("vid_dExport").textContent = dailyRows.filter(r => r.c_export).length;
+        $("vid_dDelivered").textContent = dailyRows.filter(r => r.c_delivered).length;
+        $("vid_dPaid").textContent = "₹" + dailyRows.reduce((s, r) => s + (Number(r.paid) || 0), 0).toLocaleString("en-IN");
+        const tbody = $("vid_dailyTableBody"); tbody.innerHTML = "";
+        if (!dailyRows.length) { tbody.innerHTML = `<tr><td colspan="13" class="center" style="padding:24px; color:var(--muted);">Is date (${dateVal}) par koi video work entry nahi hai.</td></tr>`; return; }
+        dailyRows.forEach(r => {
+          const due = getDue(r.price, r.paid), tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${r.serial || "-"}</strong></td><td>${r.cameraman || "-"}</td><td>${r.workName || "-"}</td><td>${r.couple || "-"}</td><td>${r.hdd || "-"}</td>
+            <td>₹${r.price || 0} / <span style="color:#34d399;">₹${r.paid || 0}</span> / <span style="color:${due>0?"#f87171":"#94a3b8"};">₹${due}</span></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_copy" ${r.c_copy?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_edit" ${r.c_edit?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_teaser" ${r.c_teaser?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_export" ${r.c_export?"checked":""}></td>
+            <td class="center"><input type="checkbox" class="tbl-chk" data-k="c_delivered" ${r.c_delivered?"checked":""}></td>
+            <td><span class="${fbBadge(r.feedback)}">${r.feedback}</span></td>
+            <td class="no-print center"><button type="button" class="btn btn-wa btn-small act-wa">WA</button></td>`;
+          tr.querySelectorAll(".tbl-chk").forEach(cb => cb.onchange = () => { r[cb.dataset.k] = cb.checked; saveStore(); renderTable(); });
+          tr.querySelector(".act-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(buildShareText([r], r.cameraman || "Client")), "_blank");
+          tbody.appendChild(tr);
+        });
+      }
+      $("vid_dailyDateInput").onchange = renderDailyDashboard;
+      $("vid_btnDailyToday").onclick = () => { $("vid_dailyDateInput").value = todayStr(); renderDailyDashboard(); };
+      $("vid_btnExport").onclick = () => {
+        if (!rows.length) { alert("Export karne ke liye koi data nahi hai."); return; }
+        const headers = ["01-Serial","Entry Date","02-Cameraman","03-Work Name","04-Bride & Groom","05-Wedding Date","06-HDD Number","07-Video Type","08-Software","Song Language","09-Price","10-Paid","Due Amount","Data Copy","Song Selection","Editing Running","Teaser/Highlight","Export Done","WhatsApp Preview","11-Feedback","Delivered","12-Deliver Date"];
+        const csv = [headers.join(",")];
+        rows.forEach(r => csv.push([r.serial,r.entryDate,r.cameraman,r.workName,r.couple,r.weddingDate,r.hdd,r.videoType,r.software,r.songLang||"Hindi",r.price,r.paid||0,getDue(r.price,r.paid),r.c_copy?"YES":"NO",r.c_song?"YES":"NO",r.c_edit?"YES":"NO",r.c_teaser?"YES":"NO",r.c_export?"YES":"NO",r.c_whatsapp?"YES":"NO",r.feedback,r.c_delivered?"YES":"NO",r.deliverDate].map(v => `"${String(v||"").replace(/"/g,'""')}"`).join(",")));
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "DHT_Video_Mixing_Dashboard.csv"; a.click();
+      };
+      $("vid_f_entryDate").value = todayStr(); $("vid_dailyDateInput").value = todayStr();
+      window.dhtReloadVideo = function () {
+        try { rows = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (_) { rows = []; }
+        if (!Array.isArray(rows)) rows = [];
+        activeCameraman = null; activeCameramanLabel = ""; activeWorkName = "ALL";
+        updateStats(); renderCameramanDropdown(); renderSelectedCameramanBar(); renderTable(); renderDailyDashboard();
+      };
+      updateStats(); renderCameramanDropdown(); renderTable(); renderDailyDashboard();
+    })();
+  </script>
+
+<script>
+  (function(){
+    const b = document.getElementById("dhtRelockBtn");
+    if (b) {
+      b.addEventListener("click", () => {
+        try { sessionStorage.removeItem("dht_suite_unlocked_v1"); } catch(_) {}
+        document.body.classList.add("dht-locked");
+        const ov = document.getElementById("dhtLockOverlay");
+        if (ov) ov.classList.remove("unlocked");
+        const inp = document.getElementById("dhtLockInput");
+        if (inp) { inp.value = ""; inp.focus(); }
+      });
+    }
+  })();
+</script>
+
+</body>
+</html>
