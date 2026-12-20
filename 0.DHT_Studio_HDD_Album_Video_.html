@@ -2615,5 +2615,4189 @@
   })();
 </script>
 
+
+<!-- DHT_NEW_FEATURES_ADDON_START -->
+<style>
+  #mod-hdd .hdd-order-btns { display: inline-flex; gap: 3px; }
+  #mod-hdd .hdd-order-btns .btn-xs { padding: 1px 5px; font-size: 9.5px; line-height: 1.2; }
+  #mod-hdd .dht-view-toggle {
+    display: inline-flex; background: #0e0f12; border: 1px solid #343946;
+    border-radius: 6px; padding: 2px; gap: 2px; margin-right: 6px;
+  }
+  #mod-hdd .dht-vt-btn {
+    border: none; background: transparent; color: #9aa0ae; font-family: inherit;
+    font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-vt-btn.active { background: #f5a623; color: #0e0f12; }
+  #mod-hdd .dht-list-wrap {
+    background: #16181d; border: 1px solid #23262e; border-radius: 10px; overflow-x: auto;
+  }
+  #mod-hdd .dht-list-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 760px; }
+  #mod-hdd .dht-list-table th, #mod-hdd .dht-list-table td {
+    padding: 9px 10px; border-bottom: 1px solid #23262e; text-align: left; vertical-align: middle;
+  }
+  #mod-hdd .dht-list-table th { background: #12141a; color: #9aa0ae; font-size: 10.5px; text-transform: uppercase; }
+  #mod-hdd .dht-list-table tr:hover td { background: #1d2027; }
+  #mod-hdd .dht-share-strip {
+    width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: #0e0f12; border: 1px solid #343946; border-radius: 8px;
+    padding: 8px; text-align: center; font-size: 10.5px;
+  }
+  #mod-hdd .dht-share-strip span { display: block; color: #9aa0ae; font-size: 9.5px; }
+  #mod-hdd .dht-share-strip strong { color: #f5a623; font-size: 12px; }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  const DATA_KEY = "dht_hdd_mgr_db_v1";
+  const VIEW_KEY = "dht_hdd_view_mode_v1";
+  let viewMode = "thumb";
+  try {
+    const savedView = localStorage.getItem(VIEW_KEY);
+    if (savedView === "list" || savedView === "thumb") viewMode = savedView;
+  } catch (_) {}
+
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+
+  function daysDiff(aISO, bISO) {
+    const a = Date.parse((aISO || "") + "T00:00:00Z");
+    const b = Date.parse((bISO || "") + "T00:00:00Z");
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+    return Math.max(0, Math.floor((b - a) / 86400000));
+  }
+
+  function loadDB() {
+    try { return JSON.parse(localStorage.getItem(DATA_KEY) || "null"); } catch (_) { return null; }
+  }
+
+  function saveDB(db) {
+    try { localStorage.setItem(DATA_KEY, JSON.stringify(db)); } catch (_) {}
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function setupTotalHddDropdown() {
+    const stCard = document.getElementById("hdd_stStudiosCard");
+    if (!stCard) return;
+
+    if (!document.getElementById("hdd_stHddsCard")) {
+      const hCard = document.createElement("div");
+      hCard.className = "stat-card stat-card-dropdown";
+      hCard.id = "hdd_stHddsCard";
+      hCard.title = "Hover or click to view all Hard Drives";
+      hCard.innerHTML =
+        '<span class="stat-label">Total HDDs</span>' +
+        '<span class="stat-val" id="hdd_stHdds_dd">0</span>' +
+        '<div class="studio-dropdown-panel" id="hdd_hddDropdown"></div>';
+      stCard.parentNode.insertBefore(hCard, stCard);
+
+      hCard.addEventListener("click", (e) => {
+        if (!e.target.closest(".sd-item")) hCard.classList.toggle("open");
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#hdd_stHddsCard")) hCard.classList.remove("open");
+      });
+    }
+
+    const db = loadDB();
+    const dd = document.getElementById("hdd_hddDropdown");
+    const countEl = document.getElementById("hdd_stHdds_dd");
+    if (!db || !Array.isArray(db.hdds) || !dd) return;
+
+    if (countEl) countEl.textContent = String(db.hdds.length);
+    dd.innerHTML = '<div class="sd-title">All Hard Drives (' + db.hdds.length + ')</div>';
+
+    db.hdds.forEach((h) => {
+      const used = (h.studios || []).reduce(
+        (s, st) => s + (st.projects || []).reduce((ps, p) => ps + (Number(p.sizeGB) || 0), 0),
+        0
+      );
+      const free = Math.max(0, (Number(h.capGB) || 0) - used);
+      const row = document.createElement("div");
+      row.className = "sd-item";
+      row.innerHTML =
+        '<span class="sd-item-name">💾 ' + String(h.name || "") + "</span>" +
+        '<span class="sd-item-meta">' + used.toFixed(0) + " / " + free.toFixed(0) + " GB free</span>";
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const items = Array.from(document.querySelectorAll("#hdd_hddList .hdd-item"));
+        const match = items.find((el) => el.textContent.includes(h.name));
+        if (match) match.click();
+        document.getElementById("hdd_stHddsCard")?.classList.remove("open");
+      });
+      dd.appendChild(row);
+    });
+  }
+
+  function setupHddReorderButtons() {
+    const db = loadDB();
+    const items = Array.from(document.querySelectorAll("#hdd_hddList .hdd-item"));
+    if (!db || !Array.isArray(db.hdds) || !items.length) return;
+
+    items.forEach((el, idx) => {
+      const top = el.querySelector(".hdd-top");
+      if (!top || top.querySelector(".hdd-order-btns")) return;
+
+      const wrap = document.createElement("span");
+      wrap.className = "hdd-order-btns";
+      wrap.innerHTML =
+        '<button type="button" class="btn btn-xs hdd-up" title="Move Up" ' + (idx === 0 ? "disabled" : "") + ">▲</button>" +
+        '<button type="button" class="btn btn-xs hdd-dn" title="Move Down" ' + (idx === items.length - 1 ? "disabled" : "") + ">▼</button>";
+      top.appendChild(wrap);
+
+      const swap = (delta, ev) => {
+        ev.stopPropagation();
+        const target = idx + delta;
+        if (target < 0 || target >= db.hdds.length) return;
+        const temp = db.hdds[idx];
+        db.hdds[idx] = db.hdds[target];
+        db.hdds[target] = temp;
+        saveDB(db);
+        location.reload();
+      };
+
+      wrap.querySelector(".hdd-up").addEventListener("click", (ev) => swap(-1, ev));
+      wrap.querySelector(".hdd-dn").addEventListener("click", (ev) => swap(1, ev));
+    });
+  }
+
+  function applyProjectAgesAndView() {
+    const bar = document.querySelector("#mod-hdd .content-bar");
+    if (bar && !document.getElementById("dht_viewToggle")) {
+      const toggle = document.createElement("div");
+      toggle.className = "dht-view-toggle";
+      toggle.id = "dht_viewToggle";
+      toggle.innerHTML =
+        '<button type="button" class="dht-vt-btn ' + (viewMode === "thumb" ? "active" : "") + '" data-m="thumb">▦ Thumb</button>' +
+        '<button type="button" class="dht-vt-btn ' + (viewMode === "list" ? "active" : "") + '" data-m="list">☰ List</button>';
+      bar.insertBefore(toggle, bar.firstChild.nextSibling || null);
+
+      toggle.querySelectorAll(".dht-vt-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          viewMode = btn.dataset.m;
+          try { localStorage.setItem(VIEW_KEY, viewMode); } catch (_) {}
+          toggle.querySelectorAll(".dht-vt-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          renderListOrThumb();
+        });
+      });
+    }
+    renderListOrThumb();
+  }
+
+  function renderListOrThumb() {
+    const area = document.getElementById("hdd_viewArea");
+    if (!area) return;
+    const cards = Array.from(area.querySelectorAll(".project-card"));
+    const today = todayISO();
+
+    cards.forEach((card) => {
+      const thumb = card.querySelector(".proj-thumb");
+      const dateSpan = card.querySelector(".proj-foot span");
+      const created = dateSpan ? dateSpan.textContent.replace(/[^0-9-]/g, "") : today;
+      const age = daysDiff(created || today, today);
+      if (thumb && !thumb.querySelector(".dht-age-badge")) {
+        const badge = document.createElement("span");
+        badge.className = "proj-size-badge dht-age-badge";
+        badge.style.left = "8px";
+        badge.style.right = "auto";
+        badge.style.color = "#60a5fa";
+        badge.textContent = age + "d old";
+        thumb.appendChild(badge);
+      }
+    });
+
+    let listWrap = area.querySelector(".dht-list-wrap");
+    if (viewMode === "list" && cards.length) {
+      if (!listWrap) {
+        listWrap = document.createElement("div");
+        listWrap.className = "dht-list-wrap";
+        const rows = cards.map((card) => {
+          const title = card.querySelector(".proj-title")?.textContent || "";
+          const size = card.querySelector(".proj-size-badge")?.textContent || "";
+          const age = card.querySelector(".dht-age-badge")?.textContent || "";
+          const date = card.querySelector(".proj-foot span")?.textContent || "";
+          const billing = Array.from(card.querySelectorAll(".proj-billing strong")).map((x) => x.textContent).join(" / ");
+          return "<tr><td><strong>" + title + "</strong></td><td>" + size + "</td><td>" + age + "</td><td>" + date + "</td><td>" + billing + "</td></tr>";
+        }).join("");
+        listWrap.innerHTML =
+          '<table class="dht-list-table"><thead><tr><th>Project</th><th>Size</th><th>Age</th><th>Date</th><th>Total / Paid / Due</th></tr></thead><tbody>' +
+          rows + "</tbody></table>";
+        area.appendChild(listWrap);
+      }
+      area.querySelectorAll(".project-grid").forEach((g) => { g.style.display = "none"; });
+      listWrap.style.display = "block";
+    } else {
+      if (listWrap) listWrap.style.display = "none";
+      area.querySelectorAll(".project-grid").forEach((g) => { g.style.display = ""; });
+    }
+  }
+
+  function setupShareDatesAndLock() {
+    const modal = document.getElementById("hdd_shareModal");
+    const ta = document.getElementById("hdd_shMsgText");
+    if (!modal || !ta) return;
+
+    if (!document.getElementById("dht_shareStrip")) {
+      const strip = document.createElement("div");
+      strip.className = "dht-share-strip";
+      strip.id = "dht_shareStrip";
+      strip.innerHTML =
+        '<div><span>Created</span><strong id="dht_shC">-</strong></div>' +
+        '<div><span>Share Date</span><strong id="dht_shS">-</strong></div>' +
+        '<div><span>Locked Days</span><strong id="dht_shL">-</strong></div>' +
+        '<div><span>Live Age</span><strong id="dht_shA">-</strong></div>';
+      ta.parentNode.insertBefore(strip, ta);
+    }
+
+    const observer = new MutationObserver(() => {
+      if (!modal.classList.contains("open")) return;
+      const txt = ta.value || "";
+      const match = txt.match(/Project:\s*\*([^*]+)\*/);
+      const projName = match ? match[1].trim() : "";
+      const db = loadDB();
+      let found = null;
+
+      if (db && Array.isArray(db.hdds)) {
+        for (const h of db.hdds) {
+          for (const st of (h.studios || [])) {
+            for (const p of (st.projects || [])) {
+              if (p.name === projName) { found = p; break; }
+            }
+            if (found) break;
+          }
+          if (found) break;
+        }
+      }
+
+      const today = todayISO();
+      const created = found ? (found.createdAt || found.date || today) : today;
+      if (found && !found.sharedAt) {
+        found.sharedAt = today;
+        found.lockedDays = daysDiff(created, today);
+        saveDB(db);
+      }
+      const shared = found && found.sharedAt ? found.sharedAt : today;
+      const locked = found && typeof found.lockedDays === "number" ? found.lockedDays : daysDiff(created, shared);
+      const liveAge = daysDiff(created, today);
+
+      const elC = document.getElementById("dht_shC");
+      const elS = document.getElementById("dht_shS");
+      const elL = document.getElementById("dht_shL");
+      const elA = document.getElementById("dht_shA");
+      if (elC) elC.textContent = created;
+      if (elS) elS.textContent = shared;
+      if (elL) elL.textContent = locked + "d";
+      if (elA) elA.textContent = liveAge + "d";
+
+      if (!txt.includes("Locked Days:")) {
+        ta.value = txt + "\nCreated: " + created + " | Share: " + shared + " | Locked Days: " + locked + "d | Live Age: " + liveAge + "d";
+      }
+    });
+
+    observer.observe(modal, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  function setupSafeBackupButton() {
+    const btn = document.getElementById("hdd_btnExportJson");
+    if (!btn || btn.dataset.dhtSafeBound === "1") return;
+    btn.dataset.dhtSafeBound = "1";
+    btn.addEventListener("click", () => {
+      try {
+        let albumData = [];
+        let videoData = [];
+        try { albumData = JSON.parse(localStorage.getItem("dht_album_dashboard_16pt_v2") || "[]"); } catch (_) {}
+        try { videoData = JSON.parse(localStorage.getItem("dht_video_mixing_dashboard_v1") || "[]"); } catch (_) {}
+        const payload = {
+          type: "DHT_ALL_IN_ONE_BACKUP",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          viewMode: viewMode,
+          hddData: loadDB() || { hdds: [] },
+          albumData: Array.isArray(albumData) ? albumData : [],
+          videoData: Array.isArray(videoData) ? videoData : []
+        };
+        downloadBlob(
+          new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+          "DHT_All_In_One_Backup_" + todayISO() + ".json"
+        );
+      } catch (_) {}
+    });
+  }
+
+  function runAll() {
+    setupTotalHddDropdown();
+    setupHddReorderButtons();
+    applyProjectAgesAndView();
+    setupShareDatesAndLock();
+    setupSafeBackupButton();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runAll);
+  } else {
+    runAll();
+  }
+
+  const area = document.getElementById("hdd_viewArea");
+  if (area) {
+    new MutationObserver(runAll).observe(area, { childList: true, subtree: true });
+  }
+})();
+</script>
+<!-- DHT_NEW_FEATURES_ADDON_END -->
+
+<!-- DHT_TOTAL_PROJECTS_DROPDOWN_START -->
+<style>
+  #mod-hdd .dht-proj-dd-card { position: relative; cursor: pointer; }
+  #mod-hdd .dht-proj-dd-card:hover { border-color: var(--accent); background: var(--card); }
+  #mod-hdd .dht-proj-dd-panel {
+    display: none; position: absolute; top: calc(100% + 6px); left: 0;
+    min-width: 300px; max-width: 380px; max-height: 340px; overflow-y: auto;
+    background: var(--panel); border: 1.5px solid var(--accent);
+    border-radius: 10px; box-shadow: var(--shadow); z-index: 95; padding: 6px;
+  }
+  #mod-hdd .dht-proj-dd-card:hover .dht-proj-dd-panel,
+  #mod-hdd .dht-proj-dd-card.open .dht-proj-dd-panel { display: block; }
+  #mod-hdd .dht-proj-dd-title {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--muted); padding: 4px 8px 6px; border-bottom: 1px solid var(--border);
+    margin-bottom: 4px; font-weight: 700;
+  }
+  #mod-hdd .dht-proj-dd-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 7px 9px; border-radius: 6px; cursor: pointer;
+  }
+  #mod-hdd .dht-proj-dd-item:hover { background: var(--accent-soft); }
+  #mod-hdd .dht-proj-dd-name {
+    font-size: 12px; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #mod-hdd .dht-proj-dd-sub { font-size: 10px; color: var(--muted); }
+  #mod-hdd .dht-proj-dd-meta {
+    font-size: 10px; color: var(--accent); font-weight: 700;
+    white-space: nowrap; text-align: right;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  const DATA_KEY = "dht_hdd_mgr_db_v1";
+
+  function loadDB() {
+    try { return JSON.parse(localStorage.getItem(DATA_KEY) || "null"); } catch (_) { return null; }
+  }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&","<":"<",">":">",'"':""","'":"'" }[m]));
+  }
+
+  function setupProjectsDropdown() {
+    const projVal = document.getElementById("hdd_stProjects");
+    if (!projVal) return;
+
+    const card = projVal.closest(".stat-card");
+    if (!card) return;
+
+    card.id = "hdd_stProjectsCard";
+    card.classList.add("dht-proj-dd-card");
+    card.title = "Hover or click to view all projects";
+
+    let panel = document.getElementById("hdd_projectsDropdown");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.className = "dht-proj-dd-panel";
+      panel.id = "hdd_projectsDropdown";
+      card.appendChild(panel);
+
+      card.addEventListener("click", (e) => {
+        if (!e.target.closest(".dht-proj-dd-item")) card.classList.toggle("open");
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#hdd_stProjectsCard")) card.classList.remove("open");
+      });
+    }
+
+    const db = loadDB();
+    const allProjects = [];
+    if (db && Array.isArray(db.hdds)) {
+      db.hdds.forEach((h) => {
+        (h.studios || []).forEach((st) => {
+          (st.projects || []).forEach((p) => {
+            const total = Number(p.totalAmt) || 0;
+            const paid = Number(p.paidAmt) || 0;
+            const due = Math.max(0, total - paid);
+            allProjects.push({
+              hddName: h.name || "HDD",
+              studioName: st.name || "Studio",
+              name: p.name || "Project",
+              sizeGB: Number(p.sizeGB) || 0,
+              status: p.status || "Pending",
+              due
+            });
+          });
+        });
+      });
+    }
+
+    projVal.textContent = String(allProjects.length);
+
+    if (!allProjects.length) {
+      panel.innerHTML = '<div class="dht-proj-dd-title">All Projects</div><div style="padding:8px;font-size:11px;color:var(--muted);">No projects found.</div>';
+      return;
+    }
+
+    panel.innerHTML = '<div class="dht-proj-dd-title">All Projects (' + allProjects.length + ')</div>';
+    allProjects.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "dht-proj-dd-item";
+      row.innerHTML =
+        '<div style="min-width:0;">' +
+          '<div class="dht-proj-dd-name">🎬 ' + esc(item.name) + '</div>' +
+          '<div class="dht-proj-dd-sub">' + esc(item.hddName) + ' · ' + esc(item.studioName) + '</div>' +
+        '</div>' +
+        '<div class="dht-proj-dd-meta">' + item.sizeGB.toFixed(1).replace(/\.0$/, "") + ' GB' + (item.due > 0 ? '<br><span style="color:var(--red);">Due ₹' + item.due.toLocaleString("en-IN") + '</span>' : '') + '</div>';
+
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const search = document.getElementById("hdd_globalSearch");
+        if (search) {
+          search.value = item.name;
+          search.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        card.classList.remove("open");
+      });
+      panel.appendChild(row);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setupProjectsDropdown);
+  } else {
+    setupProjectsDropdown();
+  }
+
+  const area = document.getElementById("hdd_viewArea");
+  if (area) {
+    new MutationObserver(setupProjectsDropdown).observe(area, { childList: true, subtree: true });
+  }
+})();
+</script>
+<!-- DHT_TOTAL_PROJECTS_DROPDOWN_END -->
+
+<!-- DHT_FIX_TOTAL_PROJECTS_DROPDOWN_START -->
+<script>
+(function () {
+  "use strict";
+  const DB_KEY = "dht_hdd_mgr_db_v1";
+
+  function esc(s) {
+    return String(s || "")
+      .replace(/&/g, "&")
+      .replace(/</g, "<")
+      .replace(/>/g, ">")
+      .replace(/"/g, """)
+      .replace(/'/g, "'");
+  }
+
+  function readDB() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || "null"); } catch (_) { return null; }
+  }
+
+  function buildProjectsDropdown() {
+    const valEl = document.getElementById("hdd_stProjects");
+    if (!valEl) return;
+
+    const card = valEl.closest(".stat-card");
+    if (!card) return;
+
+    card.id = "hdd_stProjectsCard";
+    card.classList.add("stat-card-dropdown");
+
+    let panel = document.getElementById("hdd_projectsDropdown");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.className = "studio-dropdown-panel";
+      panel.id = "hdd_projectsDropdown";
+      card.appendChild(panel);
+    }
+
+    if (!card.dataset.dhtDdBound) {
+      card.dataset.dhtDdBound = "1";
+      card.addEventListener("click", (e) => {
+        if (e.target.closest(".sd-item")) return;
+        card.classList.toggle("open");
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#hdd_stProjectsCard")) card.classList.remove("open");
+      });
+    }
+
+    const db = readDB();
+    const items = [];
+    if (db && Array.isArray(db.hdds)) {
+      db.hdds.forEach((h) => {
+        (h.studios || []).forEach((st) => {
+          (st.projects || []).forEach((p) => {
+            const due = Math.max(0, (Number(p.totalAmt) || 0) - (Number(p.paidAmt) || 0));
+            items.push({
+              hdd: h.name || "HDD",
+              studio: st.name || "Studio",
+              name: p.name || "Project",
+              sizeGB: Number(p.sizeGB) || 0,
+              due
+            });
+          });
+        });
+      });
+    }
+
+    valEl.textContent = String(items.length);
+
+    if (!items.length) {
+      panel.innerHTML = '<div class="sd-title">All Projects</div><div style="padding:8px;font-size:11px;color:var(--muted);">No projects found.</div>';
+      return;
+    }
+
+    panel.innerHTML = '<div class="sd-title">All Projects (' + items.length + ")</div>";
+    items.forEach((it) => {
+      const row = document.createElement("div");
+      row.className = "sd-item";
+      row.innerHTML =
+        '<div style="min-width:0;">' +
+          '<div class="sd-item-name">🎬 ' + esc(it.name) + "</div>" +
+          '<div style="font-size:10px;color:var(--muted);">' + esc(it.hdd) + " · " + esc(it.studio) + "</div>" +
+        "</div>" +
+        '<div class="sd-item-meta">' +
+          it.sizeGB.toFixed(1).replace(/\.0$/, "") + " GB" +
+          (it.due > 0 ? '<br><span style="color:var(--red);">Due ₹' + it.due.toLocaleString("en-IN") + "</span>" : "") +
+        "</div>";
+
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const search = document.getElementById("hdd_globalSearch");
+        if (search) {
+          search.value = it.name;
+          search.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        card.classList.remove("open");
+      });
+      panel.appendChild(row);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", buildProjectsDropdown);
+  } else {
+    buildProjectsDropdown();
+  }
+
+  const statsRow = document.querySelector("#mod-hdd .stats-row");
+  if (statsRow && !statsRow.dataset.dhtObsBound) {
+    statsRow.dataset.dhtObsBound = "1";
+    new MutationObserver(() => {
+      const panel = document.getElementById("hdd_projectsDropdown");
+      if (!panel || !panel.children.length) buildProjectsDropdown();
+    }).observe(statsRow, { childList: true, subtree: false });
+  }
+})();
+</script>
+<!-- DHT_FIX_TOTAL_PROJECTS_DROPDOWN_END -->
+
+<style>
+  #mod-hdd .dht-tp-wrap { position: relative; cursor: pointer; }
+  #mod-hdd .dht-tp-wrap .dht-tp-menu {
+    display: none; position: absolute; top: calc(100% + 6px); left: 0;
+    min-width: 280px; max-width: 360px; max-height: 320px; overflow-y: auto;
+    background: #16181d; border: 1.5px solid #f5a623; border-radius: 10px;
+    padding: 6px; z-index: 999; box-shadow: 0 14px 36px rgba(0,0,0,.65);
+  }
+  #mod-hdd .dht-tp-wrap:hover .dht-tp-menu,
+  #mod-hdd .dht-tp-wrap.open .dht-tp-menu { display: block; }
+  #mod-hdd .dht-tp-row {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 6px; cursor: pointer; color: #f2f4f8;
+  }
+  #mod-hdd .dht-tp-row:hover { background: rgba(245,166,35,.16); }
+</style>
+<script>
+(function () {
+  function run() {
+    var val = document.getElementById("hdd_stProjects");
+    if (!val) return;
+    var card = val.closest(".stat-card");
+    if (!card) return;
+    card.classList.add("dht-tp-wrap");
+    var menu = document.getElementById("dht_tp_menu");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "dht_tp_menu";
+      menu.className = "dht-tp-menu";
+      card.appendChild(menu);
+      card.addEventListener("click", function (e) {
+        if (!e.target.closest(".dht-tp-row")) card.classList.toggle("open");
+      });
+    }
+    var db = null;
+    try { db = JSON.parse(localStorage.getItem("dht_hdd_mgr_db_v1") || "null"); } catch (e) {}
+    var items = [];
+    if (db && db.hdds) {
+      db.hdds.forEach(function (h) {
+        (h.studios || []).forEach(function (st) {
+          (st.projects || []).forEach(function (p) {
+            items.push({ name: p.name || "Project", hdd: h.name || "", studio: st.name || "", gb: Number(p.sizeGB) || 0 });
+          });
+        });
+      });
+    }
+    val.textContent = String(items.length);
+    menu.innerHTML = '<div style="font-size:10px;color:#9aa0ae;padding:4px 8px;border-bottom:1px solid #23262e;font-weight:700;">ALL PROJECTS (' + items.length + ')</div>';
+    items.forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "dht-tp-row";
+      row.innerHTML = '<div><b>' + it.name + '</b><div style="font-size:10px;color:#9aa0ae;">' + it.hdd + ' · ' + it.studio + '</div></div><div style="color:#f5a623;font-weight:700;">' + it.gb + ' GB</div>';
+      row.onclick = function (e) {
+        e.stopPropagation();
+        var s = document.getElementById("hdd_globalSearch");
+        if (s) { s.value = it.name; s.dispatchEvent(new Event("input", { bubbles: true })); }
+        card.classList.remove("open");
+      };
+      menu.appendChild(row);
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
+  setTimeout(run, 400);
+})();
+</script>
+
+<!-- [DHT START #1: Feature #1] -->
+<!-- DHT_STUDIO_CLICK_FIX_START -->
+<script>
+(function () {
+  "use strict";
+  var locked = false;
+
+  function repairClicks() {
+    if (locked) return;
+    locked = true;
+    try {
+      var area = document.getElementById("hdd_viewArea");
+      if (!area) return;
+
+      area.style.pointerEvents = "auto";
+      area.querySelectorAll(".studio-card, .project-card, .btn, .bc-link").forEach(function (el) {
+        el.style.pointerEvents = "auto";
+      });
+
+      // Agar List View stuck ho aur cards/buttons na dikhein toh grid wapas show karein
+      var listWrap = area.querySelector(".dht-list-wrap");
+      var grids = area.querySelectorAll(".project-grid");
+      if (listWrap && listWrap.style.display === "none") {
+        grids.forEach(function (g) { g.style.display = ""; });
+      }
+
+      // List view headers par safe sort (observer ko trigger kiye bina)
+      area.querySelectorAll(".dht-list-table thead th").forEach(function (th, idx) {
+        if (th.dataset.dhtClickFix === "1") return;
+        th.dataset.dhtClickFix = "1";
+        th.style.cursor = "pointer";
+        th.addEventListener("click", function () {
+          var table = th.closest("table");
+          var tbody = table && table.querySelector("tbody");
+          if (!tbody) return;
+          var dir = th.dataset.dhtDir === "asc" ? -1 : 1;
+          th.dataset.dhtDir = dir === 1 ? "asc" : "desc";
+          var rows = Array.from(tbody.querySelectorAll("tr"));
+          rows.sort(function (a, b) {
+            var ta = (a.children[idx] && a.children[idx].textContent || "").trim();
+            var tb = (b.children[idx] && b.children[idx].textContent || "").trim();
+            var na = parseFloat(ta.replace(/[^\d.-]/g, ""));
+            var nb = parseFloat(tb.replace(/[^\d.-]/g, ""));
+            if (!isNaN(na) && !isNaN(nb) && (idx === 1 || idx === 2 || idx === 4)) {
+              return (na - nb) * dir;
+            }
+            return ta.localeCompare(tb) * dir;
+          });
+          rows.forEach(function (r) { tbody.appendChild(r); });
+        });
+      });
+    } finally {
+      setTimeout(function () { locked = false; }, 120);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", repairClicks);
+  } else {
+    repairClicks();
+  }
+
+  var area = document.getElementById("hdd_viewArea");
+  if (area && !area.dataset.dhtClickObs) {
+    area.dataset.dhtClickObs = "1";
+    new MutationObserver(function () {
+      if (!locked) repairClicks();
+    }).observe(area, { childList: true, subtree: false });
+  }
+})();
+</script>
+<!-- DHT_STUDIO_CLICK_FIX_END -->
+<!-- [DHT END #1: Feature #1] -->
+
+<!-- [DHT START #2: Feature #2] -->
+<style>
+  #mod-hdd .dht-sbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px; margin-bottom: 6px; border-radius: 6px;
+    background: #0e0f12; border: 1px solid #23262e; position: sticky; top: 0; z-index: 3;
+  }
+  #mod-hdd .dht-sbar b { font-size: 10px; color: #9aa0ae; text-transform: uppercase; }
+  #mod-hdd .dht-sbtn {
+    border: 1px solid #f5a623; background: #1d2027; color: #f5a623;
+    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-sbtn:hover { background: #f5a623; color: #0e0f12; }
+</style>
+<script>
+(function () {
+  var stMode = "gb_desc";
+  var prMode = "gb_desc";
+  var lastSig = "";
+
+  function txt(v) {
+    var d = document.createElement("div");
+    d.textContent = v == null ? "" : String(v);
+    return d.innerHTML;
+  }
+
+  function gbFmt(n) {
+    n = Number(n) || 0;
+    return n >= 1000 ? (n / 1000).toFixed(2) + " TB" : n.toFixed(1).replace(/\.0$/, "") + " GB";
+  }
+
+  function nextSort(m) {
+    if (m === "gb_desc") return "due_desc";
+    if (m === "due_desc") return "name_asc";
+    if (m === "name_asc") return "gb_asc";
+    return "gb_desc";
+  }
+
+  function sortLabel(m) {
+    if (m === "gb_desc") return "GB ▼";
+    if (m === "due_desc") return "Due ▼";
+    if (m === "name_asc") return "A-Z";
+    return "GB ▲";
+  }
+
+  function sortArr(arr, m) {
+    return arr.slice().sort(function (a, b) {
+      if (m === "gb_desc") return b.gb - a.gb;
+      if (m === "gb_asc") return a.gb - b.gb;
+      if (m === "due_desc") return b.due - a.due;
+      return String(a.name).localeCompare(String(b.name));
+    });
+  }
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem("dht_hdd_mgr_db_v1") || "null"); }
+    catch (e) { return null; }
+  }
+
+  function renderPanels(force) {
+    var db = loadDb();
+    if (!db || !db.hdds) return;
+
+    var stMap = {};
+    var prList = [];
+
+    db.hdds.forEach(function (h) {
+      (h.studios || []).forEach(function (s) {
+        var sName = (s.name || "").trim();
+        var sKey = sName.toLowerCase();
+        var sGb = 0, sDue = 0, sCnt = 0;
+
+        (s.projects || []).forEach(function (p) {
+          var pGb = Number(p.sizeGB) || 0;
+          var pDue = Math.max(0, (Number(p.totalAmt) || 0) - (Number(p.paidAmt) || 0));
+          sGb += pGb; sDue += pDue; sCnt++;
+          prList.push({
+            name: p.name || "Project",
+            hdd: h.name || "HDD",
+            studio: sName || "Studio",
+            gb: pGb,
+            due: pDue
+          });
+        });
+
+        if (sKey) {
+          if (!stMap[sKey]) stMap[sKey] = { name: sName, gb: 0, due: 0, cnt: 0 };
+          stMap[sKey].gb += sGb;
+          stMap[sKey].due += sDue;
+          stMap[sKey].cnt += sCnt;
+        }
+      });
+    });
+
+    var sig = prList.length + "|" + Object.keys(stMap).length + "|" + stMode + "|" + prMode;
+    if (!force && sig === lastSig) return;
+    lastSig = sig;
+
+    var stCard = document.getElementById("hdd_stStudiosCard");
+    var stPanel = document.getElementById("hdd_studioDropdown");
+    if (stCard && stPanel) {
+      var stArr = sortArr(Object.keys(stMap).map(function (k) { return stMap[k]; }), stMode);
+      stPanel.innerHTML =
+        '<div class="dht-sbar"><b>Studios (' + stArr.length + ')</b>' +
+        '<button type="button" class="dht-sbtn" id="dht_stSortBtn2">Sort: ' + sortLabel(stMode) + '</button></div>';
+
+      stArr.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "sd-item";
+        row.innerHTML =
+          '<div style="min-width:0;"><div class="sd-item-name">📸 ' + txt(item.name) + '</div>' +
+          '<div style="font-size:10px;color:#9aa0ae;">' + item.cnt + ' work' + (item.due > 0 ? ' · Due ₹' + item.due : '') + '</div></div>' +
+          '<div class="sd-item-meta">' + gbFmt(item.gb) + '</div>';
+        row.onclick = function (e) {
+          e.stopPropagation();
+          var inp = document.getElementById("hdd_globalSearch");
+          if (inp) { inp.value = item.name; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+          stCard.classList.remove("open");
+        };
+        stPanel.appendChild(row);
+      });
+
+      var b1 = document.getElementById("dht_stSortBtn2");
+      if (b1) b1.onclick = function (e) { e.stopPropagation(); stMode = nextSort(stMode); renderPanels(true); };
+    }
+
+    var prVal = document.getElementById("hdd_stProjects");
+    if (prVal) {
+      var prCard = prVal.closest(".stat-card");
+      if (prCard) {
+        prCard.id = "hdd_stProjectsCard";
+        prCard.classList.add("stat-card-dropdown");
+        var prPanel = document.getElementById("hdd_projectsDropdown");
+        if (!prPanel) {
+          prPanel = document.createElement("div");
+          prPanel.id = "hdd_projectsDropdown";
+          prPanel.className = "studio-dropdown-panel";
+          prCard.appendChild(prPanel);
+        }
+        if (!prCard.dataset.dhtBind2) {
+          prCard.dataset.dhtBind2 = "1";
+          prCard.addEventListener("click", function (e) {
+            if (e.target.closest(".sd-item") || e.target.closest(".dht-sbtn")) return;
+            prCard.classList.toggle("open");
+          });
+        }
+        prVal.textContent = String(prList.length);
+        var prArr = sortArr(prList, prMode);
+        prPanel.innerHTML =
+          '<div class="dht-sbar"><b>Projects (' + prArr.length + ')</b>' +
+          '<button type="button" class="dht-sbtn" id="dht_prSortBtn2">Sort: ' + sortLabel(prMode) + '</button></div>';
+
+        prArr.forEach(function (item) {
+          var row = document.createElement("div");
+          row.className = "sd-item";
+          row.innerHTML =
+            '<div style="min-width:0;"><div class="sd-item-name">🎬 ' + txt(item.name) + '</div>' +
+            '<div style="font-size:10px;color:#9aa0ae;">' + txt(item.hdd) + ' · ' + txt(item.studio) + '</div></div>' +
+            '<div class="sd-item-meta">' + gbFmt(item.gb) + (item.due > 0 ? '<br><span style="color:#f87171;">Due ₹' + item.due + '</span>' : '') + '</div>';
+          row.onclick = function (e) {
+            e.stopPropagation();
+            var inp = document.getElementById("hdd_globalSearch");
+            if (inp) { inp.value = item.name; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+            prCard.classList.remove("open");
+          };
+          prPanel.appendChild(row);
+        });
+
+        var b2 = document.getElementById("dht_prSortBtn2");
+        if (b2) b2.onclick = function (e) { e.stopPropagation(); prMode = nextSort(prMode); renderPanels(true); };
+      }
+    }
+  }
+
+  setInterval(function () { renderPanels(false); }, 600);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { renderPanels(true); });
+  else renderPanels(true);
+})();
+</script>
+<!-- [DHT END #2: Feature #2] -->
+
+<!-- [DHT START #3: Feature #3] -->
+<!-- DHT_SORT_DROPDOWN_FINAL_START -->
+<style>
+  #mod-hdd .dht-dsort-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px; margin-bottom: 6px; border-radius: 6px;
+    background: #0e0f12; border: 1px solid #343946; position: sticky; top: 0; z-index: 5;
+  }
+  #mod-hdd .dht-dsort-bar span { font-size: 10px; font-weight: 700; color: #9aa0ae; }
+  #mod-hdd .dht-dsort-btns { display: flex; gap: 4px; }
+  #mod-hdd .dht-dsort-btn {
+    border: 1px solid #343946; background: #1d2027; color: #cbd5e1;
+    font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-dsort-btn.active {
+    background: #f5a623; border-color: #f5a623; color: #0e0f12;
+  }
+</style>
+<script>
+(function () {
+  var sMode = "gb_desc";
+  var pMode = "gb_desc";
+
+  function safeTxt(str) {
+    var el = document.createElement("div");
+    el.textContent = str ? String(str) : "";
+    return el.innerHTML;
+  }
+
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    return n >= 1000 ? (n / 1000).toFixed(2) + " TB" : n.toFixed(1).replace(/\.0$/, "") + " GB";
+  }
+
+  function readData() {
+    try {
+      return JSON.parse(localStorage.getItem("dht_hdd_mgr_db_v1") || "null");
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function sortList(arr, mode) {
+    arr.sort(function (a, b) {
+      if (mode === "gb_asc") return a.gb - b.gb;
+      if (mode === "due") return b.due - a.due || b.gb - a.gb;
+      if (mode === "az") return String(a.name).localeCompare(String(b.name));
+      return b.gb - a.gb;
+    });
+    return arr;
+  }
+
+  function makeBar(title, mode, onPick) {
+    var bar = document.createElement("div");
+    bar.className = "dht-dsort-bar";
+    bar.innerHTML =
+      "<span>" + title + "</span>" +
+      '<div class="dht-dsort-btns">' +
+        '<button type="button" class="dht-dsort-btn ' + (mode === "gb_desc" ? "active" : "") + '" data-m="gb_desc">GB▼</button>' +
+        '<button type="button" class="dht-dsort-btn ' + (mode === "gb_asc" ? "active" : "") + '" data-m="gb_asc">GB▲</button>' +
+        '<button type="button" class="dht-dsort-btn ' + (mode === "due" ? "active" : "") + '" data-m="due">Due</button>' +
+        '<button type="button" class="dht-dsort-btn ' + (mode === "az" ? "active" : "") + '" data-m="az">A-Z</button>' +
+      "</div>";
+    bar.querySelectorAll(".dht-dsort-btn").forEach(function (b) {
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        onPick(b.getAttribute("data-m"));
+      };
+    });
+    return bar;
+  }
+
+  function buildStudioDD() {
+    var card = document.getElementById("hdd_stStudiosCard");
+    var panel = document.getElementById("hdd_studioDropdown");
+    var db = readData();
+    if (!card || !panel || !db || !db.hdds) return;
+
+    var map = {};
+    db.hdds.forEach(function (h) {
+      (h.studios || []).forEach(function (st) {
+        var name = String(st.name || "").trim();
+        if (!name) return;
+        var key = name.toLowerCase();
+        if (!map[key]) map[key] = { name: name, gb: 0, due: 0, cnt: 0 };
+        (st.projects || []).forEach(function (p) {
+          map[key].cnt++;
+          map[key].gb += Number(p.sizeGB) || 0;
+          map[key].due += Math.max(0, (Number(p.totalAmt) || 0) - (Number(p.paidAmt) || 0));
+        });
+      });
+    });
+
+    var list = sortList(Object.keys(map).map(function (k) { return map[k]; }), sMode);
+    panel.innerHTML = "";
+    panel.appendChild(makeBar("STUDIOS (" + list.length + ")", sMode, function (m) {
+      sMode = m;
+      buildStudioDD();
+    }));
+
+    list.forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "sd-item";
+      row.innerHTML =
+        '<div style="min-width:0;">' +
+          '<div class="sd-item-name">📸 ' + safeTxt(it.name) + "</div>" +
+          '<div style="font-size:10px;color:#9aa0ae;">' + it.cnt + " work" + (it.due > 0 ? " · Due ₹" + it.due : "") + "</div>" +
+        "</div>" +
+        '<div class="sd-item-meta">' + fmtSize(it.gb) + "</div>";
+      row.onclick = function (ev) {
+        ev.stopPropagation();
+        var s = document.getElementById("hdd_globalSearch");
+        if (s) { s.value = it.name; s.dispatchEvent(new Event("input", { bubbles: true })); }
+        card.classList.remove("open");
+      };
+      panel.appendChild(row);
+    });
+  }
+
+  function buildProjectDD() {
+    var valEl = document.getElementById("hdd_stProjects");
+    var db = readData();
+    if (!valEl || !db || !db.hdds) return;
+
+    var card = valEl.closest(".stat-card");
+    if (!card) return;
+    card.id = "hdd_stProjectsCard";
+    card.classList.add("stat-card-dropdown");
+
+    var panel = document.getElementById("hdd_projectsDropdown");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "hdd_projectsDropdown";
+      panel.className = "studio-dropdown-panel";
+      card.appendChild(panel);
+    }
+
+    if (!card.getAttribute("data-dht-ok")) {
+      card.setAttribute("data-dht-ok", "1");
+      card.addEventListener("click", function (ev) {
+        if (ev.target.closest(".sd-item") || ev.target.closest(".dht-dsort-btn")) return;
+        buildProjectDD();
+        card.classList.toggle("open");
+      });
+      card.addEventListener("mouseenter", function () {
+        buildProjectDD();
+      });
+    }
+
+    var list = [];
+    db.hdds.forEach(function (h) {
+      (h.studios || []).forEach(function (st) {
+        (st.projects || []).forEach(function (p) {
+          list.push({
+            name: p.name || "Project",
+            hdd: h.name || "HDD",
+            studio: st.name || "Studio",
+            gb: Number(p.sizeGB) || 0,
+            due: Math.max(0, (Number(p.totalAmt) || 0) - (Number(p.paidAmt) || 0))
+          });
+        });
+      });
+    });
+
+    valEl.textContent = String(list.length);
+    sortList(list, pMode);
+
+    panel.innerHTML = "";
+    panel.appendChild(makeBar("PROJECTS (" + list.length + ")", pMode, function (m) {
+      pMode = m;
+      buildProjectDD();
+    }));
+
+    list.forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "sd-item";
+      row.innerHTML =
+        '<div style="min-width:0;">' +
+          '<div class="sd-item-name">🎬 ' + safeTxt(it.name) + "</div>" +
+          '<div style="font-size:10px;color:#9aa0ae;">' + safeTxt(it.hdd) + " · " + safeTxt(it.studio) + "</div>" +
+        "</div>" +
+        '<div class="sd-item-meta">' +
+          fmtSize(it.gb) +
+          (it.due > 0 ? '<br><span style="color:#f87171;">Due ₹' + it.due + "</span>" : "") +
+        "</div>";
+      row.onclick = function (ev) {
+        ev.stopPropagation();
+        var s = document.getElementById("hdd_globalSearch");
+        if (s) { s.value = it.name; s.dispatchEvent(new Event("input", { bubbles: true })); }
+        card.classList.remove("open");
+      };
+      panel.appendChild(row);
+    });
+  }
+
+  function init() {
+    var stCard = document.getElementById("hdd_stStudiosCard");
+    if (stCard && !stCard.getAttribute("data-dht-ok")) {
+      stCard.setAttribute("data-dht-ok", "1");
+      stCard.addEventListener("mouseenter", buildStudioDD);
+      stCard.addEventListener("click", function (ev) {
+        if (!ev.target.closest(".sd-item") && !ev.target.closest(".dht-dsort-btn")) buildStudioDD();
+      });
+    }
+    buildStudioDD();
+    buildProjectDD();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+<!-- DHT_SORT_DROPDOWN_FINAL_END -->
+<!-- [DHT END #3: Feature #3] -->
+
+<!-- [DHT START #4: Feature #4] -->
+<style>
+  #mod-hdd .dht-tp-box { position: relative; cursor: pointer; }
+  #mod-hdd .dht-tp-menu {
+    display: none; position: absolute; top: calc(100% + 6px); left: 0;
+    min-width: 290px; max-width: 380px; max-height: 340px; overflow-y: auto;
+    background: #16181d; border: 1.5px solid #f5a623; border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(0,0,0,.65); z-index: 999; padding: 6px;
+  }
+  #mod-hdd .dht-tp-box:hover .dht-tp-menu,
+  #mod-hdd .dht-tp-box.open .dht-tp-menu { display: block !important; }
+  #mod-hdd .dht-tp-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px; margin-bottom: 6px; border-radius: 6px;
+    background: #0e0f12; border: 1px solid #262b38; position: sticky; top: 0; z-index: 5;
+  }
+  #mod-hdd .dht-tp-bar span { font-size: 10px; font-weight: 700; color: #9aa0ae; }
+  #mod-hdd .dht-tp-btns { display: flex; gap: 4px; }
+  #mod-hdd .dht-tp-btn {
+    border: 1px solid #343946; background: #1d2027; color: #cbd5e1;
+    font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-tp-btn.active { background: #f5a623; border-color: #f5a623; color: #0e0f12; }
+  #mod-hdd .dht-tp-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 7px 9px; border-radius: 6px; cursor: pointer;
+  }
+  #mod-hdd .dht-tp-row:hover { background: rgba(245,166,35,.15); }
+</style>
+<script>
+(function () {
+  var sortMode = "gb_desc";
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : String(s);
+    return d.innerHTML;
+  }
+
+  function fmtGB(n) {
+    n = Number(n) || 0;
+    return n >= 1000 ? (n / 1000).toFixed(2) + " TB" : n.toFixed(1).replace(/\.0$/, "") + " GB";
+  }
+
+  function getProjects() {
+    var db = null;
+    try { db = JSON.parse(localStorage.getItem("dht_hdd_mgr_db_v1") || "null"); } catch (e) {}
+    var list = [];
+    if (!db || !db.hdds) return list;
+    db.hdds.forEach(function (h) {
+      (h.studios || []).forEach(function (st) {
+        (st.projects || []).forEach(function (p) {
+          list.push({
+            name: p.name || "Project",
+            hdd: h.name || "HDD",
+            studio: st.name || "Studio",
+            gb: Number(p.sizeGB) || 0,
+            due: Math.max(0, (Number(p.totalAmt) || 0) - (Number(p.paidAmt) || 0))
+          });
+        });
+      });
+    });
+    return list;
+  }
+
+  function drawMenu() {
+    var val = document.getElementById("hdd_stProjects");
+    if (!val) return;
+    var card = val.closest(".stat-card");
+    if (!card) return;
+    card.classList.add("dht-tp-box");
+
+    var menu = document.getElementById("dht_tp_menu_final");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "dht_tp_menu_final";
+      menu.className = "dht-tp-menu";
+      card.appendChild(menu);
+    }
+
+    var list = getProjects().sort(function (a, b) {
+      if (sortMode === "gb_asc") return a.gb - b.gb;
+      if (sortMode === "due") return b.due - a.due || b.gb - a.gb;
+      if (sortMode === "az") return a.name.localeCompare(b.name);
+      return b.gb - a.gb;
+    });
+
+    val.textContent = String(list.length);
+
+    var html =
+      '<div class="dht-tp-bar">' +
+        '<span>PROJECTS (' + list.length + ")</span>" +
+        '<div class="dht-tp-btns">' +
+          '<button type="button" class="dht-tp-btn ' + (sortMode === "gb_asc" ? "active" : "") + '" data-sort="gb_asc">GB▲</button>' +
+          '<button type="button" class="dht-tp-btn ' + (sortMode === "gb_desc" ? "active" : "") + '" data-sort="gb_desc">GB▼</button>' +
+          '<button type="button" class="dht-tp-btn ' + (sortMode === "due" ? "active" : "") + '" data-sort="due">Due</button>' +
+          '<button type="button" class="dht-tp-btn ' + (sortMode === "az" ? "active" : "") + '" data-sort="az">A-Z</button>' +
+        "</div>" +
+      "</div>";
+
+    if (!list.length) {
+      html += '<div style="padding:8px;font-size:11px;color:#9aa0ae;">No projects found.</div>';
+    } else {
+      list.forEach(function (it) {
+        html +=
+          '<div class="dht-tp-row" data-pname="' + esc(it.name) + '">' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:12px;font-weight:700;color:#f2f4f8;">🎬 ' + esc(it.name) + "</div>" +
+              '<div style="font-size:10px;color:#9aa0ae;">' + esc(it.hdd) + " · " + esc(it.studio) + "</div>" +
+            "</div>" +
+            '<div style="font-size:10.5px;font-weight:800;color:#f5a623;text-align:right;white-space:nowrap;">' +
+              fmtGB(it.gb) +
+              (it.due > 0 ? '<br><span style="color:#f87171;">Due ₹' + it.due + "</span>" : "") +
+            "</div>" +
+          "</div>";
+      });
+    }
+    menu.innerHTML = html;
+  }
+
+  document.addEventListener("click", function (e) {
+    var sortBtn = e.target.closest("#dht_tp_menu_final .dht-tp-btn");
+    if (sortBtn) {
+      e.stopPropagation();
+      sortMode = sortBtn.getAttribute("data-sort") || "gb_desc";
+      drawMenu();
+      return;
+    }
+
+    var row = e.target.closest("#dht_tp_menu_final .dht-tp-row");
+    if (row) {
+      e.stopPropagation();
+      var pname = row.getAttribute("data-pname") || "";
+      var s = document.getElementById("hdd_globalSearch");
+      if (s) { s.value = pname; s.dispatchEvent(new Event("input", { bubbles: true })); }
+      var box = document.getElementById("dht_tp_menu_final");
+      if (box && box.parentElement) box.parentElement.classList.remove("open");
+      return;
+    }
+
+    var val = document.getElementById("hdd_stProjects");
+    var card = val ? val.closest(".stat-card") : null;
+    if (card && card.contains(e.target)) {
+      drawMenu();
+      card.classList.add("dht-tp-box");
+      card.classList.toggle("open");
+      return;
+    }
+
+    if (card) card.classList.remove("open");
+  });
+
+  document.addEventListener("mouseover", function (e) {
+    var val = document.getElementById("hdd_stProjects");
+    var card = val ? val.closest(".stat-card") : null;
+    if (card && card.contains(e.target)) drawMenu();
+  });
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", drawMenu);
+  else drawMenu();
+})();
+</script>
+<!-- [DHT END #4: Feature #4] -->
+
+<!-- [DHT START #5: Feature #5] -->
+<!-- DHT_DELIVERY_COUNT_AND_SECTION_START -->
+<style>
+  #mod-hdd .dht-del-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 800;
+    background: rgba(34, 197, 94, 0.16); color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+  }
+  #mod-hdd .dht-del-section {
+    background: #16181d; border: 1.5px solid rgba(34, 197, 94, 0.4);
+    border-radius: 12px; padding: 12px 14px; margin-top: 10px;
+  }
+  #mod-hdd .dht-del-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  #mod-hdd .dht-del-title {
+    font-size: 13px; font-weight: 800; color: #22c55e;
+  }
+  #mod-hdd .dht-del-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px;
+  }
+  #mod-hdd .dht-del-card {
+    background: #0e0f12; border: 1px solid #262b38; border-radius: 8px;
+    padding: 9px 10px; display: flex; flex-direction: column; gap: 4px;
+    cursor: pointer; transition: border-color 0.15s ease;
+  }
+  #mod-hdd .dht-del-card:hover { border-color: #22c55e; }
+  #mod-hdd .dht-del-name { font-size: 12.5px; font-weight: 800; color: #f2f4f8; }
+  #mod-hdd .dht-del-sub { font-size: 10.5px; color: #9aa0ae; }
+  #mod-hdd .dht-del-count {
+    margin-top: 4px; display: flex; justify-content: space-between; align-items: center;
+    font-size: 10.5px; font-weight: 700; color: #22c55e;
+    border-top: 1px dashed #262b38; padding-top: 5px;
+  }
+</style>
+
+<script>
+(function () {
+  var DB_KEY = "dht_hdd_mgr_db_v1";
+
+  function todayISO() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function daysSince(isoDate) {
+    var d1 = Date.parse((isoDate || todayISO()) + "T00:00:00Z");
+    var d2 = Date.parse(todayISO() + "T00:00:00Z");
+    if (isNaN(d1) || isNaN(d2)) return 0;
+    return Math.max(0, Math.floor((d2 - d1) / 86400000));
+  }
+
+  function safeHtml(s) {
+    var el = document.createElement("div");
+    el.textContent = s == null ? "" : String(s);
+    return el.innerHTML;
+  }
+
+  function loadDB() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || "null"); }
+    catch (e) { return null; }
+  }
+
+  function saveDB(db) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+  }
+
+  function syncDeliveredDates(db) {
+    var changed = false;
+    var delivered = [];
+    if (!db || !db.hdds) return delivered;
+
+    db.hdds.forEach(function (h) {
+      (h.studios || []).forEach(function (st) {
+        (st.projects || []).forEach(function (p) {
+          if (p.status === "Delivered") {
+            if (!p.deliveredAt) {
+              p.deliveredAt = p.date || todayISO();
+              changed = true;
+            }
+            delivered.push({
+              name: p.name || "Project",
+              studio: st.name || "Studio",
+              hdd: h.name || "HDD",
+              deliveredAt: p.deliveredAt,
+              daysAgo: daysSince(p.deliveredAt)
+            });
+          } else if (p.deliveredAt) {
+            delete p.deliveredAt;
+            changed = true;
+          }
+        });
+      });
+    });
+
+    if (changed) saveDB(db);
+    delivered.sort(function (a, b) { return b.daysAgo - a.daysAgo; });
+    return delivered;
+  }
+
+  function updateProjectCardBadges(deliveredList) {
+    var byName = {};
+    deliveredList.forEach(function (d) { byName[d.name.toLowerCase()] = d; });
+
+    document.querySelectorAll("#mod-hdd .project-card").forEach(function (card) {
+      var titleEl = card.querySelector(".proj-title");
+      var badgeWrap = card.querySelector(".proj-badges");
+      if (!titleEl || !badgeWrap) return;
+
+      var old = badgeWrap.querySelector(".dht-del-badge");
+      if (old) old.remove();
+
+      var info = byName[titleEl.textContent.trim().toLowerCase()];
+      if (info) {
+        var b = document.createElement("span");
+        b.className = "dht-del-badge";
+        b.title = "Delivered on " + info.deliveredAt;
+        b.textContent = "✓ " + info.deliveredAt + " (" + info.daysAgo + "d ago)";
+        badgeWrap.appendChild(b);
+      }
+    });
+  }
+
+  function renderDeliverySection(deliveredList) {
+    var content = document.querySelector("#mod-hdd .content");
+    if (!content) return;
+
+    var sec = document.getElementById("dht_deliveredSection");
+    if (!sec) {
+      sec = document.createElement("section");
+      sec.id = "dht_deliveredSection";
+      sec.className = "dht-del-section";
+      content.appendChild(sec);
+    }
+
+    if (!deliveredList.length) {
+      sec.innerHTML =
+        '<div class="dht-del-head">' +
+          '<div class="dht-del-title">📦 Delivery Section (0 Delivered)</div>' +
+        "</div>" +
+        '<div style="font-size:11.5px;color:#9aa0ae;">Abhi koi project Delivered status mein nahi hai.</div>';
+      return;
+    }
+
+    var cardsHtml = deliveredList.map(function (d) {
+      return (
+        '<div class="dht-del-card" data-dname="' + safeHtml(d.name) + '">' +
+          '<div class="dht-del-name">🎬 ' + safeHtml(d.name) + "</div>" +
+          '<div class="dht-del-sub">' + safeHtml(d.hdd) + " · " + safeHtml(d.studio) + "</div>" +
+          '<div class="dht-del-count">' +
+            "<span>Date: " + safeHtml(d.deliveredAt) + "</span>" +
+            "<span>" + d.daysAgo + " day" + (d.daysAgo === 1 ? "" : "s") + " ago</span>" +
+          "</div>" +
+        "</div>"
+      );
+    }).join("");
+
+    sec.innerHTML =
+      '<div class="dht-del-head">' +
+        '<div class="dht-del-title">📦 Delivery Section (' + deliveredList.length + " Delivered)</div>" +
+        '<span style="font-size:10.5px;color:#9aa0ae;">Everyday auto-count</span>' +
+      "</div>" +
+      '<div class="dht-del-grid">' + cardsHtml + "</div>";
+
+    sec.querySelectorAll(".dht-del-card").forEach(function (c) {
+      c.addEventListener("click", function () {
+        var name = c.getAttribute("data-dname") || "";
+        var s = document.getElementById("hdd_globalSearch");
+        if (s) {
+          s.value = name;
+          s.dispatchEvent(new Event("input", { bubbles: true }));
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    });
+  }
+
+  function runDeliveryTracker() {
+    var db = loadDB();
+    var list = syncDeliveredDates(db);
+    updateProjectCardBadges(list);
+    renderDeliverySection(list);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runDeliveryTracker);
+  } else {
+    runDeliveryTracker();
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("#hdd_pmSave") || e.target.closest("#hdd_statusChips") || e.target.closest(".hdd-item")) {
+      setTimeout(runDeliveryTracker, 150);
+    }
+  });
+})();
+</script>
+<!-- DHT_DELIVERY_COUNT_AND_SECTION_END -->
+<!-- [DHT END #5: Feature #5] -->
+
+<!-- [DHT START #6: Feature #6] -->
+<!-- DHT_ALL_NEON_ANIMATIONS_START -->
+<style>
+  @keyframes dhtAllNeonPulse {
+    0%, 100% {
+      box-shadow:
+        0 0 8px rgba(245, 166, 35, 0.35),
+        0 0 18px rgba(34, 211, 238, 0.14);
+    }
+    50% {
+      box-shadow:
+        0 0 15px rgba(245, 166, 35, 0.78),
+        0 0 30px rgba(34, 211, 238, 0.32);
+    }
+  }
+
+  @keyframes dhtAllNeonBorder {
+    0%, 100% { border-color: rgba(245, 166, 35, 0.45); }
+    50% { border-color: rgba(34, 211, 238, 0.82); }
+  }
+
+  @keyframes dhtAllNeonSweep {
+    0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+    25% { opacity: 0.42; }
+    60% { opacity: 0.12; }
+    100% { transform: translateX(280%) skewX(-22deg); opacity: 0; }
+  }
+
+  @keyframes dhtAllNeonFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+  }
+
+  /* Master Nav & Brand */
+  .master-nav {
+    animation: dhtAllNeonBorder 4.5s ease-in-out infinite;
+  }
+  .master-logo {
+    position: relative;
+    overflow: hidden;
+    animation: dhtAllNeonPulse 2.6s ease-in-out infinite, dhtAllNeonFloat 3.6s ease-in-out infinite;
+  }
+  .master-logo::after,
+  #mod-hdd .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    animation: dhtAllNeonSweep 4.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* Buttons & Active Tabs */
+  .master-btn.active,
+  #mod-hdd .btn-primary,
+  #mod-album .main-tab-btn.active,
+  #mod-video .main-tab-btn.active {
+    position: relative;
+    overflow: hidden;
+    animation: dhtAllNeonPulse 2.8s ease-in-out infinite;
+  }
+  .master-btn:hover,
+  #mod-hdd .btn:hover,
+  #mod-album .btn:hover,
+  #mod-video .btn:hover {
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  /* HDD Sidebar, Stats & Cards */
+  #mod-hdd .hdd-item.active,
+  #mod-hdd .stat-card:hover,
+  #mod-hdd .studio-card,
+  #mod-hdd .project-card {
+    transition: transform 0.18s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  }
+  #mod-hdd .hdd-item.active {
+    animation: dhtAllNeonBorder 3s ease-in-out infinite, dhtAllNeonPulse 3s ease-in-out infinite;
+  }
+  #mod-hdd .studio-card:hover,
+  #mod-hdd .project-card:hover {
+    transform: translateY(-2px);
+    animation: dhtAllNeonBorder 2.4s ease-in-out infinite, dhtAllNeonPulse 2.4s ease-in-out infinite;
+  }
+
+  /* Dropdowns, Banners, Delivery Section & Modals */
+  #mod-hdd .studio-dropdown-panel,
+  #mod-hdd .dht-due-banner,
+  #mod-hdd .dht-del-section,
+  #mod-hdd .modal,
+  .dht-cross-strip,
+  .dht-lock-card {
+    animation: dhtAllNeonBorder 3.4s ease-in-out infinite, dhtAllNeonPulse 3.4s ease-in-out infinite;
+  }
+
+  #mod-hdd .dht-del-badge,
+  #mod-hdd .bar-fill {
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.38);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .master-nav,
+    .master-logo,
+    .master-btn.active,
+    #mod-hdd .btn-primary,
+    #mod-album .main-tab-btn.active,
+    #mod-video .main-tab-btn.active,
+    #mod-hdd .hdd-item.active,
+    #mod-hdd .studio-card:hover,
+    #mod-hdd .project-card:hover,
+    #mod-hdd .studio-dropdown-panel,
+    #mod-hdd .dht-due-banner,
+    #mod-hdd .dht-del-section,
+    #mod-hdd .modal,
+    .dht-cross-strip,
+    .dht-lock-card,
+    .master-logo::after,
+    #mod-hdd .btn-primary::after {
+      animation: none !important;
+    }
+  }
+</style>
+<!-- DHT_ALL_NEON_ANIMATIONS_END -->
+<!-- [DHT END #6: Feature #6] -->
+
+<!-- [DHT START #7: Feature #7] -->
+<!-- DHT_24H_ROUTINE_AMPM_FINAL_START -->
+<style>
+  #dht_routineFab {
+    position: fixed; right: 18px; bottom: 18px; z-index: 650;
+    border: 1.5px solid #f5a623; background: #14171f; color: #f5a623;
+    font-family: inherit; font-size: 12px; font-weight: 800;
+    padding: 10px 14px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  #dht_routineFab:hover { background: #f5a623; color: #0b0d11; }
+
+  #dht_routineDrawer {
+    display: none; position: fixed; inset: 0; z-index: 800;
+    background: rgba(0, 0, 0, 0.72); align-items: center; justify-content: center; padding: 14px;
+  }
+  #dht_routineDrawer.open { display: flex; }
+
+  .dht-rt-box {
+    width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto;
+    background: #14171f; border: 1.5px solid #2b3242; border-radius: 14px;
+    padding: 16px; color: #f2f4f8; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  }
+  .dht-rt-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    flex-wrap: wrap; border-bottom: 1px solid #262b38; padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .dht-rt-title { font-size: 15px; font-weight: 800; color: #f5a623; }
+  .dht-rt-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .dht-rt-input, .dht-rt-select {
+    background: #0b0d11; border: 1px solid #334155; color: #f8fafc;
+    border-radius: 8px; padding: 7px 9px; font-size: 12px; font-family: inherit;
+  }
+  .dht-rt-btn {
+    border: 1px solid #334155; background: #1d2027; color: #f2f4f8;
+    border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .dht-rt-btn.gold { background: #f5a623; border-color: #f5a623; color: #0b0d11; }
+  .dht-rt-btn.danger { border-color: rgba(248,113,113,.45); color: #f87171; }
+
+  .dht-rt-timer {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: #0b0d11; border: 1px solid #f5a623; border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px;
+  }
+  .dht-rt-clock { font-size: 22px; font-weight: 900; color: #22d3ee; font-variant-numeric: tabular-nums; }
+
+  .dht-rt-form {
+    display: grid; grid-template-columns: 115px 115px 125px 1fr auto; gap: 8px; margin-bottom: 12px;
+  }
+  @media (max-width: 740px) { .dht-rt-form { grid-template-columns: 1fr 1fr; } }
+
+  .dht-rt-list { display: flex; flex-direction: column; gap: 7px; }
+  .dht-rt-row {
+    display: grid; grid-template-columns: 26px 96px 150px 1fr auto; gap: 8px; align-items: center;
+    background: #1b1f29; border: 1px solid #2a3140; border-radius: 9px; padding: 8px 10px;
+  }
+  @media (max-width: 680px) { .dht-rt-row { grid-template-columns: 26px 1fr auto; } }
+  .dht-rt-row.done { opacity: 0.6; border-color: rgba(34, 197, 94, 0.45); }
+  .dht-rt-row.done .dht-rt-task { text-decoration: line-through; }
+  .dht-rt-period {
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+    background: rgba(245,166,35,.16); color: #f5a623; text-align: center;
+  }
+  .dht-rt-time { font-size: 11px; font-weight: 700; color: #94a3b8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dht-rt-task { font-size: 12.5px; font-weight: 700; }
+  .dht-rt-acts { display: flex; gap: 5px; }
+</style>
+
+<button type="button" id="dht_routineFab">🕒 24h Routine</button>
+
+<div id="dht_routineDrawer" aria-hidden="true">
+  <div class="dht-rt-box">
+    <div class="dht-rt-top">
+      <div class="dht-rt-title">🕒 Daily 24-Hour Work & Personal Routine (AM / PM)</div>
+      <div class="dht-rt-controls">
+        <input type="date" id="dht_rtDate" class="dht-rt-input" />
+        <select id="dht_rtPeriodFilter" class="dht-rt-select">
+          <option value="ALL">All Periods</option>
+          <option value="Morning">Morning</option>
+          <option value="Afternoon">Afternoon</option>
+          <option value="Evening">Evening</option>
+          <option value="Night">Night</option>
+        </select>
+        <button type="button" class="dht-rt-btn" id="dht_rtExport">↓ JSON</button>
+        <button type="button" class="dht-rt-btn" id="dht_rtImportBtn">↑ JSON</button>
+        <input type="file" id="dht_rtImportFile" accept=".json" hidden />
+        <button type="button" class="dht_rt-btn danger" id="dht_rtClose">✕ Close</button>
+      </div>
+    </div>
+
+    <div class="dht-rt-timer">
+      <div>
+        <div style="font-size:10.5px;color:#94a3b8;" id="dht_rtActiveLabel">Timer Ready (Alarm on finish)</div>
+        <div class="dht-rt-clock" id="dht_rtClock">00:00</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input type="number" id="dht_rtMin" class="dht-rt-input" value="45" min="1" max="240" style="width:74px;" title="Minutes" />
+        <button type="button" class="dht-rt-btn gold" id="dht_rtStart">▶ Start</button>
+        <button type="button" class="dht-rt-btn" id="dht_rtPause">❚❚ Pause</button>
+        <button type="button" class="dht-rt-btn" id="dht_rtStopAlarm">🔕 Stop Alarm</button>
+      </div>
+    </div>
+
+    <div class="dht-rt-form">
+      <input type="time" id="dht_rtStartTime" class="dht-rt-input" value="09:00" />
+      <input type="time" id="dht_rtEndTime" class="dht-rt-input" value="10:30" />
+      <select id="dht_rtPeriod" class="dht-rt-select">
+        <option value="Morning">Morning</option>
+        <option value="Afternoon">Afternoon</option>
+        <option value="Evening">Evening</option>
+        <option value="Night">Night</option>
+      </select>
+      <input type="text" id="dht_rtTask" class="dht-rt-input" placeholder="Custom kaam (e.g. 12x36 Album PSD / Client Call)" />
+      <button type="button" class="dht-rt-btn gold" id="dht_rtAdd">＋ Add</button>
+    </div>
+
+    <div class="dht-rt-list" id="dht_rtList"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STORE_KEY = "dht_daily_24h_routine_v1";
+  var timerSec = 0, timerRunning = false, timerHandle = null, alarmHandle = null, audioCtx = null;
+
+  function todayISO() { return new Date().toISOString().slice(0, 10); }
+
+  function to12Hour(hhmm) {
+    var m = String(hhmm || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return hhmm || "";
+    var h = parseInt(m[1], 10);
+    var suffix = h >= 12 ? "PM" : "AM";
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ":" + m[2] + " " + suffix;
+  }
+
+  function defaultSlots() {
+    return [
+      { id: "r1", start: "06:30", end: "08:00", period: "Morning", task: "Wake up, Morning Fresh, Tea & Personal Exercise", done: false },
+      { id: "r2", start: "08:00", end: "09:00", period: "Morning", task: "Breakfast & Child Phonics / Study Check", done: false },
+      { id: "r3", start: "09:00", end: "10:30", period: "Morning", task: "HDD Backup Check, Raw Copy & Studio Queue", done: false },
+      { id: "r4", start: "10:30", end: "13:30", period: "Afternoon", task: "Photoshop 12x36 Wedding Album Design", done: false },
+      { id: "r5", start: "13:30", end: "14:30", period: "Afternoon", task: "Lunch & Short Power Rest", done: false },
+      { id: "r6", start: "14:30", end: "18:00", period: "Evening", task: "EDIUS / DaVinci Resolve Video Mixing & Color Grade", done: false },
+      { id: "r7", start: "18:00", end: "19:30", period: "Evening", task: "Client WhatsApp Updates, Billing & Due Follow-up", done: false },
+      { id: "r8", start: "19:30", end: "20:30", period: "Night", task: "Dinner & Family Time", done: false },
+      { id: "r9", start: "20:30", end: "22:30", period: "Night", task: "Pending Exports, Backup Sync & Next-Day Prep", done: false },
+      { id: "r10", start: "23:00", end: "06:30", period: "Night", task: "Sleep / Recovery (7.5h)", done: false }
+    ];
+  }
+
+  function loadStore() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function saveStore(obj) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(obj)); } catch (_) {}
+  }
+
+  function getDaySlots(dateStr) {
+    var store = loadStore();
+    if (!store[dateStr]) {
+      store[dateStr] = defaultSlots();
+      saveStore(store);
+    }
+    return store[dateStr];
+  }
+
+  function playBeep() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.value = 0.14;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      setTimeout(function () { osc.stop(); }, 260);
+    } catch (_) {}
+  }
+
+  function stopAlarm() {
+    if (alarmHandle) { clearInterval(alarmHandle); alarmHandle = null; }
+  }
+
+  function updateClock() {
+    var m = Math.floor(timerSec / 60), s = timerSec % 60;
+    var el = document.getElementById("dht_rtClock");
+    if (el) el.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function startTimer(minutes, label) {
+    stopAlarm();
+    if (timerHandle) clearInterval(timerHandle);
+    timerSec = Math.max(1, Number(minutes) || 25) * 60;
+    timerRunning = true;
+    var lbl = document.getElementById("dht_rtActiveLabel");
+    if (lbl) lbl.textContent = "Running: " + (label || "Routine Slot");
+    updateClock();
+    timerHandle = setInterval(function () {
+      if (!timerRunning) return;
+      timerSec--;
+      updateClock();
+      if (timerSec <= 0) {
+        clearInterval(timerHandle);
+        timerRunning = false;
+        if (lbl) lbl.textContent = "⏰ Time Up! Alarm ringing...";
+        playBeep();
+        alarmHandle = setInterval(playBeep, 1400);
+      }
+    }, 1000);
+  }
+
+  function renderRoutine() {
+    var dateStr = document.getElementById("dht_rtDate").value || todayISO();
+    var filterPeriod = document.getElementById("dht_rtPeriodFilter").value || "ALL";
+    var listEl = document.getElementById("dht_rtList");
+    var slots = getDaySlots(dateStr).slice().sort(function (a, b) { return a.start.localeCompare(b.start); });
+    var visible = slots.filter(function (s) { return filterPeriod === "ALL" || s.period === filterPeriod; });
+
+    listEl.innerHTML = "";
+    visible.forEach(function (slot) {
+      var row = document.createElement("div");
+      row.className = "dht-rt-row" + (slot.done ? " done" : "");
+
+      var chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = !!slot.done;
+      chk.onchange = function () {
+        var st = loadStore();
+        var arr = st[dateStr] || [];
+        var target = arr.find(function (x) { return x.id === slot.id; });
+        if (target) target.done = chk.checked;
+        saveStore(st);
+        renderRoutine();
+      };
+
+      var period = document.createElement("span");
+      period.className = "dht-rt-period";
+      period.textContent = slot.period;
+
+      var time = document.createElement("span");
+      time.className = "dht-rt-time";
+      time.textContent = to12Hour(slot.start) + " - " + to12Hour(slot.end);
+
+      var task = document.createElement("span");
+      task.className = "dht-rt-task";
+      task.textContent = slot.task;
+
+      var acts = document.createElement("div");
+      acts.className = "dht-rt-acts";
+
+      var tBtn = document.createElement("button");
+      tBtn.type = "button";
+      tBtn.className = "dht-rt-btn";
+      tBtn.textContent = "⏱";
+      tBtn.title = "Start slot timer";
+      tBtn.onclick = function () {
+        var mins = Number(document.getElementById("dht_rtMin").value) || 45;
+        startTimer(mins, slot.task);
+      };
+
+      var dBtn = document.createElement("button");
+      dBtn.type = "button";
+      dBtn.className = "dht-rt-btn danger";
+      dBtn.textContent = "✕";
+      dBtn.onclick = function () {
+        var st = loadStore();
+        st[dateStr] = (st[dateStr] || []).filter(function (x) { return x.id !== slot.id; });
+        saveStore(st);
+        renderRoutine();
+      };
+
+      acts.append(tBtn, dBtn);
+      row.append(chk, period, time, task, acts);
+      listEl.appendChild(row);
+    });
+  }
+
+  document.getElementById("dht_routineFab").onclick = function () {
+    var d = document.getElementById("dht_rtDate");
+    if (!d.value) d.value = todayISO();
+    document.getElementById("dht_routineDrawer").classList.add("open");
+    renderRoutine();
+  };
+  document.getElementById("dht_rtClose").onclick = function () {
+    document.getElementById("dht_routineDrawer").classList.remove("open");
+  };
+  document.getElementById("dht_rtDate").onchange = renderRoutine;
+  document.getElementById("dht_rtPeriodFilter").onchange = renderRoutine;
+
+  document.getElementById("dht_rtAdd").onclick = function () {
+    var taskInput = document.getElementById("dht_rtTask");
+    var task = taskInput.value.trim();
+    if (!task) return;
+    var dateStr = document.getElementById("dht_rtDate").value || todayISO();
+    var st = loadStore();
+    st[dateStr] = st[dateStr] || defaultSlots();
+    st[dateStr].push({
+      id: "r_" + Date.now(),
+      start: document.getElementById("dht_rtStartTime").value || "09:00",
+      end: document.getElementById("dht_rtEndTime").value || "10:00",
+      period: document.getElementById("dht_rtPeriod").value || "Morning",
+      task: task,
+      done: false
+    });
+    saveStore(st);
+    taskInput.value = "";
+    renderRoutine();
+  };
+
+  document.getElementById("dht_rtStart").onclick = function () {
+    startTimer(document.getElementById("dht_rtMin").value, "Manual Timer");
+  };
+  document.getElementById("dht_rtPause").onclick = function () { timerRunning = !timerRunning; };
+  document.getElementById("dht_rtStopAlarm").onclick = stopAlarm;
+
+  document.getElementById("dht_rtExport").onclick = function () {
+    var blob = new Blob([JSON.stringify(loadStore(), null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "DHT_24h_Routine_" + todayISO() + ".json";
+    a.click();
+  };
+  document.getElementById("dht_rtImportBtn").onclick = function () {
+    document.getElementById("dht_rtImportFile").click();
+  };
+  document.getElementById("dht_rtImportFile").onchange = function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function (ev) {
+      try {
+        var parsed = JSON.parse(ev.target.result);
+        if (parsed && typeof parsed === "object") { saveStore(parsed); renderRoutine(); }
+      } catch (_) {}
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  };
+})();
+</script>
+<!-- DHT_24H_ROUTINE_AMPM_FINAL_END -->
+<!-- [DHT END #7: Feature #7] -->
+
+<!-- [DHT START #8: Feature #8] -->
+<!-- DHT_HDD_SIDEBAR_SORT_BY_START -->
+<style>
+  #mod-hdd .dht-hdd-sortbar {
+    display: flex; gap: 4px; flex-wrap: wrap;
+    padding: 5px; margin-bottom: 4px;
+    background: #0e0f12; border: 1px solid #262b38; border-radius: 8px;
+  }
+  #mod-hdd .dht-hdd-sbtn {
+    flex: 1 1 auto;
+    border: 1px solid #343946; background: #1d2027; color: #cbd5e1;
+    font-family: inherit; font-size: 9.5px; font-weight: 800;
+    padding: 3px 6px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-hdd-sbtn.active {
+    background: #f5a623; border-color: #f5a623; color: #0e0f12;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var DB_KEY = "dht_hdd_mgr_db_v1";
+  var SORT_KEY = "dht_hdd_sidebar_sort_v1";
+  var mode = "default";
+  try { mode = localStorage.getItem(SORT_KEY) || "default"; } catch (_) {}
+
+  function readDB() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || "null"); } catch (_) { return null; }
+  }
+  function saveDB(db) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+  }
+
+  function hddMetrics(h) {
+    var used = (h.studios || []).reduce(function (s, st) {
+      return s + (st.projects || []).reduce(function (ps, p) { return ps + (Number(p.sizeGB) || 0); }, 0);
+    }, 0);
+    var cap = Number(h.capGB) || 0;
+    return { used: used, cap: cap, free: Math.max(0, cap - used) };
+  }
+
+  function ensureBar() {
+    var list = document.getElementById("hdd_hddList");
+    if (!list || !list.parentNode) return null;
+    var bar = document.getElementById("dht_hddSortBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "dht_hddSortBar";
+      bar.className = "dht-hdd-sortbar";
+      bar.innerHTML =
+        '<button type="button" class="dht-hdd-sbtn" data-hs="default">Manual</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="used_desc">Used▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="free_desc">Free▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="cap_desc">Cap▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="az">A-Z</button>';
+      list.parentNode.insertBefore(bar, list);
+
+      bar.querySelectorAll(".dht-hdd-sbtn").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          mode = btn.getAttribute("data-hs") || "default";
+          try { localStorage.setItem(SORT_KEY, mode); } catch (_) {}
+          applyHddSort(true);
+        });
+      });
+    }
+    bar.querySelectorAll(".dht-hdd-sbtn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-hs") === mode);
+    });
+    return bar;
+  }
+
+  function applyHddSort(persistOrder) {
+    ensureBar();
+    var list = document.getElementById("hdd_hddList");
+    if (!list) return;
+
+    if (persistOrder && mode !== "default") {
+      var db = readDB();
+      if (db && Array.isArray(db.hdds) && db.hdds.length > 1) {
+        db.hdds.sort(function (a, b) {
+          var ma = hddMetrics(a), mb = hddMetrics(b);
+          if (mode === "used_desc") return mb.used - ma.used;
+          if (mode === "free_desc") return mb.free - ma.free;
+          if (mode === "cap_desc") return mb.cap - ma.cap;
+          if (mode === "az") return String(a.name || "").localeCompare(String(b.name || ""));
+          return 0;
+        });
+        saveDB(db);
+        var active = list.querySelector(".hdd-item.active");
+        if (active) active.click();
+        else location.reload();
+        return;
+      }
+    }
+
+    var cards = Array.from(list.querySelectorAll(".hdd-item"));
+    if (cards.length < 2 || mode === "default") return;
+    var dbNow = readDB();
+    var rank = {};
+    if (dbNow && Array.isArray(dbNow.hdds)) {
+      dbNow.hdds.forEach(function (h, i) { rank[String(h.name || "").trim()] = i; });
+    }
+    cards.sort(function (a, b) {
+      var na = (a.querySelector(".hdd-name") || {}).textContent || "";
+      var nb = (b.querySelector(".hdd-name") || {}).textContent || "";
+      var ka = na.replace(/^💾\s*/, "").replace(/\s*\d+%$/, "").trim();
+      var kb = nb.replace(/^💾\s*/, "").replace(/\s*\d+%$/, "").trim();
+      return (rank[ka] ?? 999) - (rank[kb] ?? 999);
+    });
+    cards.forEach(function (c) { list.appendChild(c); });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { applyHddSort(false); });
+  } else {
+    applyHddSort(false);
+  }
+})();
+</script>
+<!-- DHT_HDD_SIDEBAR_SORT_BY_END -->
+<!-- [DHT END #8: Feature #8] -->
+
+<!-- [DHT START #9: Feature #9] -->
+<!-- DHT_HDD_SIDEBAR_SORT_FIX_START -->
+<style>
+  #mod-hdd .dht-hdd-sortbar {
+    display: flex; gap: 4px; flex-wrap: wrap;
+    padding: 5px; margin-bottom: 6px;
+    background: #0e0f12; border: 1px solid #262b38; border-radius: 8px;
+  }
+  #mod-hdd .dht-hdd-sbtn {
+    flex: 1 1 auto;
+    border: 1px solid #343946; background: #1d2027; color: #cbd5e1;
+    font-family: inherit; font-size: 9.5px; font-weight: 800;
+    padding: 4px 6px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-hdd-sbtn.active {
+    background: #f5a623; border-color: #f5a623; color: #0e0f12;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var DB_KEY = "dht_hdd_mgr_db_v1";
+  var SORT_KEY = "dht_hdd_sidebar_sort_v1";
+  var currentMode = "manual";
+  try { currentMode = localStorage.getItem(SORT_KEY) || "manual"; } catch (_) {}
+
+  function readDB() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || "null"); } catch (_) { return null; }
+  }
+
+  function saveDB(db) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+  }
+
+  function parseGB(text) {
+    var s = String(text || "").toUpperCase();
+    var m = s.match(/([\d.]+)\s*(TB|GB)/);
+    if (!m) return 0;
+    var val = parseFloat(m[1]) || 0;
+    return m[2] === "TB" ? val * 1000 : val;
+  }
+
+  function getCardMetrics(card, idx, dbMap) {
+    var nameEl = card.querySelector(".hdd-name");
+    var metaEl = card.querySelector(".hdd-meta, .hdd-sub, small");
+    var rawName = nameEl ? nameEl.textContent.replace(/^💾\s*/, "").replace(/\s*\d+%$/, "").trim() : ("HDD " + idx);
+
+    if (dbMap && dbMap[rawName.toLowerCase()]) {
+      var d = dbMap[rawName.toLowerCase()];
+      return { name: rawName, used: d.used, free: d.free, cap: d.cap, idx: idx };
+    }
+
+    var metaTxt = metaEl ? metaEl.textContent : card.textContent;
+    var parts = String(metaTxt || "").split("/");
+    var used = parts.length > 0 ? parseGB(parts[0]) : 0;
+    var cap = parts.length > 1 ? parseGB(parts[1]) : 0;
+    return { name: rawName, used: used, free: Math.max(0, cap - used), cap: cap, idx: idx };
+  }
+
+  function buildDbMap(db) {
+    var map = {};
+    if (!db || !Array.isArray(db.hdds)) return map;
+    db.hdds.forEach(function (h, i) {
+      var used = 0;
+      (h.studios || []).forEach(function (st) {
+        (st.projects || []).forEach(function (p) {
+          used += Number(p.sizeGB) || 0;
+        });
+      });
+      var cap = Number(h.capGB) || 0;
+      var key = String(h.name || "").trim().toLowerCase();
+      if (key) {
+        map[key] = { used: used, cap: cap, free: Math.max(0, cap - used), order: i, raw: h };
+      }
+    });
+    return map;
+  }
+
+  function ensureSortBar() {
+    var list = document.getElementById("hdd_hddList");
+    if (!list || !list.parentNode) return null;
+    var bar = document.getElementById("dht_hddSortBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "dht_hddSortBar";
+      bar.className = "dht-hdd-sortbar";
+      bar.innerHTML =
+        '<button type="button" class="dht-hdd-sbtn" data-hs="manual">Manual</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="used_desc">Used▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="free_desc">Free▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="cap_desc">Cap▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="az">A-Z</button>';
+      list.parentNode.insertBefore(bar, list);
+    }
+    bar.querySelectorAll(".dht-hdd-sbtn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-hs") === currentMode);
+    });
+    return bar;
+  }
+
+  function sortHddDom(mode) {
+    ensureSortBar();
+    var list = document.getElementById("hdd_hddList");
+    if (!list) return;
+    var cards = Array.from(list.querySelectorAll(".hdd-item"));
+    if (cards.length < 2) return;
+
+    var db = readDB();
+    var dbMap = buildDbMap(db);
+
+    var decorated = cards.map(function (card, i) {
+      return { card: card, m: getCardMetrics(card, i, dbMap) };
+    });
+
+    if (mode !== "manual") {
+      decorated.sort(function (a, b) {
+        if (mode === "used_desc") return b.m.used - a.m.used;
+        if (mode === "free_desc") return b.m.free - a.m.free;
+        if (mode === "cap_desc") return b.m.cap - a.m.cap;
+        if (mode === "az") return a.m.name.localeCompare(b.m.name);
+        return a.m.idx - b.m.idx;
+      });
+    }
+
+    decorated.forEach(function (item) {
+      list.appendChild(item.card);
+    });
+
+    if (mode !== "manual" && db && Array.isArray(db.hdds)) {
+      var orderMap = {};
+      decorated.forEach(function (item, pos) {
+        orderMap[item.m.name.toLowerCase()] = pos;
+      });
+      db.hdds.sort(function (a, b) {
+        var ka = String(a.name || "").trim().toLowerCase();
+        var kb = String(b.name || "").trim().toLowerCase();
+        var pa = orderMap.hasOwnProperty(ka) ? orderMap[ka] : 9999;
+        var pb = orderMap.hasOwnProperty(kb) ? orderMap[kb] : 9999;
+        return pa - pb;
+      });
+      saveDB(db);
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("#dht_hddSortBar .dht-hdd-sbtn");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    currentMode = btn.getAttribute("data-hs") || "manual";
+    try { localStorage.setItem(SORT_KEY, currentMode); } catch (_) {}
+    sortHddDom(currentMode);
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { sortHddDom(currentMode); });
+  } else {
+    sortHddDom(currentMode);
+  }
+
+  setTimeout(function () { sortHddDom(currentMode); }, 400);
+})();
+</script>
+<!-- DHT_HDD_SIDEBAR_SORT_FIX_END -->
+<!-- [DHT END #9: Feature #9] -->
+
+<!-- [DHT START #10: Feature #10] -->
+<!-- DHT_HDD_LIVE_SORT_FIX_START -->
+<style>
+  #mod-hdd .dht-hdd-sortbar {
+    display: flex; gap: 4px; flex-wrap: wrap;
+    padding: 5px; margin-bottom: 6px;
+    background: #0e0f12; border: 1px solid #262b38; border-radius: 8px;
+  }
+  #mod-hdd .dht-hdd-sbtn {
+    flex: 1 1 auto;
+    border: 1px solid #343946; background: #1d2027; color: #cbd5e1;
+    font-family: inherit; font-size: 9.5px; font-weight: 800;
+    padding: 4px 6px; border-radius: 5px; cursor: pointer;
+  }
+  #mod-hdd .dht-hdd-sbtn.active {
+    background: #f5a623; border-color: #f5a623; color: #0e0f12;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var DB_KEY = "dht_hdd_mgr_db_v1";
+  var SORT_KEY = "dht_hdd_sidebar_sort_v1";
+  var mode = "manual";
+  var sortingNow = false;
+  try { mode = localStorage.getItem(SORT_KEY) || "manual"; } catch (_) {}
+
+  function readDB() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || "null"); } catch (_) { return null; }
+  }
+  function saveDB(db) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+  }
+
+  function numFromText(str) {
+    var s = String(str || "").toUpperCase();
+    var m = s.match(/([\d.]+)\s*(TB|GB)/);
+    if (!m) {
+      var n = s.match(/[\d.]+/);
+      return n ? parseFloat(n[0]) || 0 : 0;
+    }
+    var val = parseFloat(m[1]) || 0;
+    return m[2] === "TB" ? val * 1000 : val;
+  }
+
+  function getCards(list) {
+    var cards = Array.from(list.querySelectorAll(".hdd-item"));
+    if (cards.length) return cards;
+    return Array.from(list.children).filter(function (el) {
+      return el.nodeType === 1 && !el.classList.contains("dht-hdd-sortbar");
+    });
+  }
+
+  function buildDbMap(db) {
+    var map = {};
+    if (!db || !Array.isArray(db.hdds)) return map;
+    db.hdds.forEach(function (h, i) {
+      var used = 0;
+      (h.studios || []).forEach(function (st) {
+        (st.projects || []).forEach(function (p) {
+          used += Number(p.sizeGB ?? p.size ?? 0) || 0;
+        });
+      });
+      var cap = Number(h.capGB ?? h.capacityGB ?? h.sizeGB ?? 0) || 0;
+      var key = String(h.name || "").trim().toLowerCase();
+      if (key) map[key] = { used: used, cap: cap, free: Math.max(0, cap - used), order: i };
+    });
+    return map;
+  }
+
+  function ensureBar(list) {
+    if (!list || !list.parentNode) return null;
+    var bar = document.getElementById("dht_hddSortBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "dht_hddSortBar";
+      bar.className = "dht-hdd-sortbar";
+      bar.innerHTML =
+        '<button type="button" class="dht-hdd-sbtn" data-hs="manual">Manual</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="used_desc">Used▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="free_desc">Free▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="cap_desc">Cap▼</button>' +
+        '<button type="button" class="dht-hdd-sbtn" data-hs="az">A-Z</button>';
+      list.parentNode.insertBefore(bar, list);
+    }
+    bar.querySelectorAll(".dht-hdd-sbtn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-hs") === mode);
+    });
+    return bar;
+  }
+
+  function runLiveSort(persist) {
+    if (sortingNow) return;
+    var list = document.getElementById("hdd_hddList");
+    if (!list) return;
+    ensureBar(list);
+
+    var cards = getCards(list);
+    if (cards.length < 2) return;
+
+    var db = readDB();
+    var dbMap = buildDbMap(db);
+
+    var items = cards.map(function (card, idx) {
+      var nameEl = card.querySelector(".hdd-name");
+      var rawName = (nameEl ? nameEl.textContent : card.textContent || "")
+        .replace(/^💾\s*/, "").replace(/\s*\d+%$/, "").trim();
+      var key = rawName.toLowerCase();
+      var m = dbMap[key];
+
+      var used = m ? m.used : 0;
+      var cap = m ? m.cap : 0;
+      var free = m ? m.free : 0;
+
+      if (!m) {
+        var txt = card.textContent || "";
+        var parts = txt.split("/");
+        used = numFromText(parts[0]);
+        cap = numFromText(parts[1]);
+        free = Math.max(0, cap - used);
+      }
+
+      return { card: card, name: rawName, key: key, used: used, cap: cap, free: free, idx: m ? m.order : idx };
+    });
+
+    if (mode !== "manual") {
+      items.sort(function (a, b) {
+        if (mode === "used_desc") return b.used - a.used || a.name.localeCompare(b.name);
+        if (mode === "free_desc") return b.free - a.free || a.name.localeCompare(b.name);
+        if (mode === "cap_desc") return b.cap - a.cap || a.name.localeCompare(b.name);
+        if (mode === "az") return a.name.localeCompare(b.name);
+        return a.idx - b.idx;
+      });
+    } else {
+      items.sort(function (a, b) { return a.idx - b.idx; });
+    }
+
+    var changed = items.some(function (it, pos) { return list.children[pos + 1] !== it.card && list.children[pos] !== it.card; });
+    if (!changed && !persist) return;
+
+    sortingNow = true;
+    try {
+      var frag = document.createDocumentFragment();
+      items.forEach(function (it) { frag.appendChild(it.card); });
+      list.appendChild(frag);
+
+      if (persist && mode !== "manual" && db && Array.isArray(db.hdds)) {
+        var rank = {};
+        items.forEach(function (it, pos) { rank[it.key] = pos; });
+        db.hdds.sort(function (a, b) {
+          var ka = String(a.name || "").trim().toLowerCase();
+          var kb = String(b.name || "").trim().toLowerCase();
+          return (rank[ka] ?? 9999) - (rank[kb] ?? 9999);
+        });
+        saveDB(db);
+      }
+    } finally {
+      setTimeout(function () { sortingNow = false; }, 60);
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("#dht_hddSortBar .dht-hdd-sbtn");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    mode = btn.getAttribute("data-hs") || "manual";
+    try { localStorage.setItem(SORT_KEY, mode); } catch (_) {}
+    runLiveSort(true);
+  }, true);
+
+  function boot() {
+    var list = document.getElementById("hdd_hddList");
+    if (!list) return;
+    runLiveSort(false);
+    if (!list.dataset.dhtLiveSortObs) {
+      list.dataset.dhtLiveSortObs = "1";
+      new MutationObserver(function () {
+        if (!sortingNow && mode !== "manual") runLiveSort(false);
+      }).observe(list, { childList: true, subtree: false });
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  setTimeout(boot, 500);
+})();
+</script>
+<!-- DHT_HDD_LIVE_SORT_FIX_END -->
+<!-- [DHT END #10: Feature #10] -->
+
+<!-- [DHT START #11: Feature #11] -->
+<!-- DHT_LIVE_THEME_SWITCHER_PRO_START -->
+<style>
+  #dht_themeBar {
+    position: fixed; left: 16px; bottom: 16px; z-index: 650;
+    display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    max-width: calc(100vw - 170px);
+    background: #14171f; border: 1.5px solid #2b3242; border-radius: 999px;
+    padding: 5px 9px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  #dht_themeBar .dht-th-lbl {
+    font-size: 10.5px; font-weight: 800; color: #94a3b8; padding: 0 3px;
+  }
+  .dht-th-btn {
+    border: 1px solid #334155; background: #0e1118; color: #f2f4f8;
+    font-family: inherit; font-size: 10.5px; font-weight: 800;
+    padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.2s ease;
+  }
+  .dht-th-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dht-th-dot-multi {
+    background: conic-gradient(#f5a623, #22d3ee, #fb7185, #34d399, #a78bfa, #f5a623);
+  }
+  .dht-th-btn.active {
+    border-color: var(--dht-th-accent, #f5a623);
+    box-shadow: 0 0 12px var(--dht-th-glow, rgba(245, 166, 35, 0.45));
+    color: var(--dht-th-accent, #f5a623);
+  }
+  .dht-th-picker-wrap {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 1px solid #334155; background: #0e1118; color: #f2f4f8;
+    padding: 2px 7px 2px 4px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 800; cursor: pointer;
+  }
+  .dht-th-picker-wrap input[type="color"] {
+    width: 18px; height: 18px; border: none; padding: 0;
+    background: transparent; cursor: pointer; border-radius: 50%;
+  }
+
+  @keyframes dhtMultiNeonCycle {
+    0%   { border-color: #f5a623; box-shadow: 0 0 14px rgba(245, 166, 35, 0.55); }
+    25%  { border-color: #22d3ee; box-shadow: 0 0 14px rgba(34, 211, 238, 0.55); }
+    50%  { border-color: #fb7185; box-shadow: 0 0 14px rgba(251, 113, 133, 0.55); }
+    75%  { border-color: #34d399; box-shadow: 0 0 14px rgba(52, 211, 153, 0.55); }
+    100% { border-color: #f5a623; box-shadow: 0 0 14px rgba(245, 166, 35, 0.55); }
+  }
+  @keyframes dhtMultiNeonText {
+    0%   { color: #f5a623; }
+    25%  { color: #22d3ee; }
+    50%  { color: #fb7185; }
+    75%  { color: #34d399; }
+    100% { color: #f5a623; }
+  }
+</style>
+
+<div id="dht_themeBar" role="group" aria-label="Live Theme Switcher">
+  <span class="dht-th-lbl">🎨</span>
+  <button type="button" class="dht-th-btn" data-dht-theme="normal">Normal</button>
+  <button type="button" class="dht-th-btn" data-dht-theme="multi"><span class="dht-th-dot dht-th-dot-multi"></span>Multi Neon</button>
+  <button type="button" class="dht-th-btn" data-dht-theme="gold"><span class="dht-th-dot" style="background:#f5a623;"></span>Gold</button>
+  <button type="button" class="dht-th-btn" data-dht-theme="cyan"><span class="dht-th-dot" style="background:#22d3ee;"></span>Cyan</button>
+  <button type="button" class="dht-th-btn" data-dht-theme="rose"><span class="dht-th-dot" style="background:#fb7185;"></span>Wedding</button>
+  <button type="button" class="dht-th-btn" data-dht-theme="emerald"><span class="dht-th-dot" style="background:#34d399;"></span>Emerald</button>
+  <label class="dht-th-picker-wrap" title="Apna custom color chunein">
+    <input type="color" id="dht_customColor" value="#a78bfa" />
+    <span>Pick</span>
+  </label>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "dht_live_theme_v2";
+  var COLOR_KEY = "dht_live_custom_color_v2";
+
+  var THEMES = {
+    gold:    { accent: "#f5a623", bg: "#0b0d11", border: "#2a3140", textOn: "#0b0d11", glow: "rgba(245,166,35,0.45)" },
+    cyan:    { accent: "#22d3ee", bg: "#071018", border: "#1e3a4c", textOn: "#042f2e", glow: "rgba(34,211,238,0.45)" },
+    rose:    { accent: "#fb7185", bg: "#120b10", border: "#3d2534", textOn: "#2a0810", glow: "rgba(251,113,133,0.45)" },
+    emerald: { accent: "#34d399", bg: "#08120e", border: "#1e3f32", textOn: "#052e16", glow: "rgba(52,211,153,0.45)" }
+  };
+
+  var styleTag = document.getElementById("dht_liveThemeStyle");
+  if (!styleTag) {
+    styleTag = document.createElement("style");
+    styleTag.id = "dht_liveThemeStyle";
+    document.head.appendChild(styleTag);
+  }
+
+  function hexToRgba(hex, alpha) {
+    var h = String(hex || "#f5a623").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+  }
+
+  function contrastText(hex) {
+    var h = String(hex || "#f5a623").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var yiq = (r * 299 + g * 587 + b * 114) / 1000;
+    return yiq >= 145 ? "#0b0d11" : "#f8fafc";
+  }
+
+  function applyTheme(name, customHex) {
+    var css = "";
+
+    if (name === "normal") {
+      css =
+        ".master-nav, .master-logo, .master-btn.active, #mod-hdd .btn-primary, " +
+        "#mod-hdd .hdd-item.active, #mod-hdd .studio-card:hover, #mod-hdd .project-card:hover, " +
+        "#mod-hdd .studio-dropdown-panel, #mod-hdd .dht-due-banner, #mod-hdd .dht-del-section, " +
+        "#mod-hdd .modal, .dht-cross-strip, .dht-lock-card, .dht-rt-timer, " +
+        "#mod-album .main-tab-btn.active, #mod-video .main-tab-btn.active {" +
+          "animation: none !important; box-shadow: none !important;" +
+        "}" +
+        ".master-logo::after, #mod-hdd .btn-primary::after { display: none !important; }" +
+        "#dht_themeBar { --dht-th-accent: #f5a623; --dht-th-glow: transparent; }";
+    } else if (name === "multi") {
+      css =
+        ".master-nav, .master-logo, #mod-hdd .hdd-item.active, " +
+        "#mod-hdd .studio-card:hover, #mod-hdd .project-card:hover, " +
+        "#mod-hdd .studio-dropdown-panel, #mod-hdd .dht-del-section, " +
+        "#mod-hdd .dht-due-banner, .dht-cross-strip, .dht-rt-timer, #dht_themeBar {" +
+          "animation: dhtMultiNeonCycle 5s linear infinite !important;" +
+        "}" +
+        "#mod-hdd .section-title, .dht-rt-title {" +
+          "animation: dhtMultiNeonText 5s linear infinite !important;" +
+        "}" +
+        "#dht_themeBar { --dht-th-accent: #22d3ee; --dht-th-glow: rgba(34,211,238,0.45); }";
+    } else {
+      var t = THEMES[name];
+      if (!t) {
+        var hx = customHex || "#a78bfa";
+        t = { accent: hx, bg: "#0b0d11", border: "#2a3140", textOn: contrastText(hx), glow: hexToRgba(hx, 0.45) };
+      }
+      css =
+        "body, .master-nav, .dht-lock-card, .dht-rt-box { background-color:" + t.bg + " !important; }" +
+        ".master-nav, .dht-lock-card, .dht-rt-box, #dht_themeBar { border-color:" + t.border + " !important; }" +
+        ".master-logo, .master-btn.active, .dht-lock-btn, .dht-rt-btn.gold, " +
+        "#mod-hdd .btn-primary, #mod-hdd .chip.active, #mod-hdd .lang-btn.active, " +
+        "#mod-album .main-tab-btn.active, #mod-album .btn-primary, #mod-album .work-pill.active, " +
+        "#mod-video .main-tab-btn.active, #mod-video .btn-primary, #mod-video .work-pill.active {" +
+          "background:" + t.accent + " !important; border-color:" + t.accent + " !important; color:" + t.textOn + " !important;" +
+        "}" +
+        "#mod-hdd, #mod-album, #mod-video { --accent:" + t.accent + " !important; }" +
+        "#mod-hdd .hdd-item.active, #mod-hdd .studio-card:hover, #mod-hdd .project-card:hover, " +
+        "#mod-hdd .studio-dropdown-panel, #mod-hdd .dht-del-section, .dht-cross-strip, .dht-rt-timer {" +
+          "border-color:" + t.accent + " !important; box-shadow: 0 0 18px " + t.glow + " !important;" +
+        "}" +
+        "#dht_themeBar { --dht-th-accent:" + t.accent + "; --dht-th-glow:" + t.glow + "; }";
+    }
+
+    styleTag.textContent = css;
+    document.querySelectorAll("#dht_themeBar .dht-th-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-dht-theme") === name);
+    });
+    try {
+      localStorage.setItem(KEY, name);
+      if (customHex) localStorage.setItem(COLOR_KEY, customHex);
+    } catch (_) {}
+  }
+
+  document.querySelectorAll("#dht_themeBar .dht-th-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      applyTheme(btn.getAttribute("data-dht-theme"));
+    });
+  });
+
+  var picker = document.getElementById("dht_customColor");
+  if (picker) {
+    picker.addEventListener("input", function () {
+      applyTheme("custom", picker.value);
+    });
+  }
+
+  var saved = "gold", savedColor = "#a78bfa";
+  try {
+    saved = localStorage.getItem(KEY) || "gold";
+    savedColor = localStorage.getItem(COLOR_KEY) || "#a78bfa";
+  } catch (_) {}
+  if (picker) picker.value = savedColor;
+  applyTheme(saved, savedColor);
+})();
+</script>
+<!-- DHT_LIVE_THEME_SWITCHER_PRO_END -->
+<!-- [DHT END #11: Feature #11] -->
+
+<!-- [DHT START #12: Feature #12] -->
+<!-- DHT_FULL_TEXT_MULTI_ANIM_START -->
+<style>
+  @keyframes dhtFullTextHue {
+    0%   { color: #f5a623; text-shadow: 0 0 10px rgba(245, 166, 35, 0.55); }
+    25%  { color: #22d3ee; text-shadow: 0 0 10px rgba(34, 211, 238, 0.55); }
+    50%  { color: #fb7185; text-shadow: 0 0 10px rgba(251, 113, 133, 0.55); }
+    75%  { color: #34d399; text-shadow: 0 0 10px rgba(52, 211, 153, 0.55); }
+    100% { color: #f5a623; text-shadow: 0 0 10px rgba(245, 166, 35, 0.55); }
+  }
+
+  @keyframes dhtFullTextFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-1.5px); }
+  }
+
+  @keyframes dhtFullMultiBorder {
+    0%   { border-color: #f5a623; box-shadow: 0 0 12px rgba(245, 166, 35, 0.45); }
+    33%  { border-color: #22d3ee; box-shadow: 0 0 12px rgba(34, 211, 238, 0.45); }
+    66%  { border-color: #fb7185; box-shadow: 0 0 12px rgba(251, 113, 133, 0.45); }
+    100% { border-color: #f5a623; box-shadow: 0 0 12px rgba(245, 166, 35, 0.45); }
+  }
+
+  body.dht-full-anim-on .master-logo,
+  body.dht-full-anim-on .master-btn,
+  body.dht-full-anim-on .section-title,
+  body.dht-full-anim-on .stat-val,
+  body.dht-full-anim-on .hdd-name,
+  body.dht-full-anim-on .studio-name,
+  body.dht-full-anim-on .proj-title,
+  body.dht-full-anim-on .dht-rt-title,
+  body.dht-full-anim-on .dht-rt-task,
+  body.dht-full-anim-on .dht-del-name,
+  body.dht-full-anim-on .sd-item-name,
+  body.dht-full-anim-on h1,
+  body.dht-full-anim-on h2,
+  body.dht-full-anim-on h3,
+  body.dht-full-anim-on button {
+    animation: dhtFullTextHue 4.5s linear infinite, dhtFullTextFloat 2.4s ease-in-out infinite;
+  }
+
+  body.dht-full-anim-on .stat-card,
+  body.dht-full-anim-on .studio-card,
+  body.dht-full-anim-on .project-card,
+  body.dht-full-anim-on .dht-del-card,
+  body.dht-full-anim-on .dht-rt-row,
+  body.dht-full-anim-on #dht_themeBar {
+    animation: dhtFullMultiBorder 5s linear infinite;
+  }
+
+  #dht_fullAnimBtn.active {
+    border-color: #22d3ee;
+    color: #22d3ee;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.55);
+  }
+
+  #dht_fullAnimFallback {
+    position: fixed; left: 16px; bottom: 64px; z-index: 660;
+    border: 1.5px solid #22d3ee; background: #14171f; color: #22d3ee;
+    font-family: inherit; font-size: 11px; font-weight: 800;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body.dht-full-anim-on * {
+      animation: none !important;
+      text-shadow: none !important;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "dht_full_text_multi_anim_v1";
+  var enabled = false;
+  try { enabled = localStorage.getItem(KEY) === "1"; } catch (_) {}
+
+  function applyState() {
+    document.body.classList.toggle("dht-full-anim-on", enabled);
+    var btn = document.getElementById("dht_fullAnimBtn") || document.getElementById("dht_fullAnimFallback");
+    if (btn) {
+      btn.classList.toggle("active", enabled);
+      btn.textContent = enabled ? "✨ Full Anim: ON" : "✨ Full Anim";
+    }
+  }
+
+  function toggleAnim() {
+    enabled = !enabled;
+    try { localStorage.setItem(KEY, enabled ? "1" : "0"); } catch (_) {}
+    applyState();
+  }
+
+  function mountButton() {
+    if (document.getElementById("dht_fullAnimBtn") || document.getElementById("dht_fullAnimFallback")) {
+      applyState();
+      return;
+    }
+    var bar = document.getElementById("dht_themeBar");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dht-th-btn";
+    btn.id = "dht_fullAnimBtn";
+    btn.title = "Poore UI text aur multi-color neon animation ON/OFF";
+    btn.addEventListener("click", toggleAnim);
+
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.id = "dht_fullAnimFallback";
+      document.body.appendChild(btn);
+    }
+    applyState();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountButton);
+  } else {
+    mountButton();
+  }
+  setTimeout(mountButton, 300);
+})();
+</script>
+<!-- DHT_FULL_TEXT_MULTI_ANIM_END -->
+<!-- [DHT END #12: Feature #12] -->
+
+<!-- [DHT START #13: Feature #13] -->
+<!-- DHT_FULLPAGE_CLOCK_PRO_START -->
+<style>
+  #dht_clockOpenFallback {
+    position: fixed; right: 18px; bottom: 64px; z-index: 660;
+    border: 1.5px solid #f5a623; background: #14171f; color: #f5a623;
+    font-family: inherit; font-size: 11px; font-weight: 800;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  #dht_clockOverlay {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: #07090e; color: #f8fafc;
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 68px 18px 74px; text-align: center; user-select: none; overflow-y: auto;
+    --dht-analog-scale: 1;
+  }
+  #dht_clockOverlay.open { display: flex; }
+
+  .dht-ck-topbar {
+    position: fixed; top: 14px; left: 14px; right: 14px; z-index: 10001;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .dht-ck-styles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dht-ck-btn {
+    border: 1px solid #334155; background: #14171f; color: #e2e8f0;
+    font-family: inherit; font-size: 11px; font-weight: 800;
+    padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .dht-ck-btn.active {
+    background: #f5a623; border-color: #f5a623; color: #0b0d11;
+    box-shadow: 0 0 14px rgba(245, 166, 35, 0.45);
+  }
+  .dht-ck-btn.gold { background: #f5a623; border-color: #f5a623; color: #0b0d11; }
+  .dht-ck-btn.close { border-color: rgba(248, 113, 113, 0.55); color: #f87171; }
+
+  .dht-ck-brand {
+    font-size: clamp(22px, 3.6vw, 44px); font-weight: 900; letter-spacing: 3px;
+    color: #f5a623; text-transform: uppercase;
+  }
+  .dht-ck-phone {
+    font-size: clamp(13px, 1.8vw, 20px); font-weight: 700; letter-spacing: 1.4px;
+    color: #94a3b8; margin-bottom: 14px;
+  }
+
+  .dht-ck-time {
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(48px, 12vw, 150px); font-weight: 900; line-height: 1.05;
+  }
+  .dht-ck-ampm { font-size: 0.3em; vertical-align: super; margin-left: 8px; opacity: 0.85; }
+  .dht-ck-date {
+    margin-top: 10px; font-size: clamp(13px, 2vw, 22px);
+    font-weight: 600; color: #cbd5e1;
+  }
+
+  /* Style 1: Digital Neon */
+  #dht_clockOverlay.st-neon { background: radial-gradient(circle at center, #111827 0%, #05070b 75%); }
+  #dht_clockOverlay.st-neon .dht-ck-time {
+    color: #22d3ee;
+    text-shadow: 0 0 22px rgba(34, 211, 238, 0.7), 0 0 55px rgba(245, 166, 35, 0.3);
+  }
+
+  /* Style 2: Minimal Clean */
+  #dht_clockOverlay.st-minimal { background: #0b0d11; }
+  #dht_clockOverlay.st-minimal .dht-ck-time { color: #f8fafc; font-weight: 300; letter-spacing: 2px; }
+
+  /* Style 3: Flipbook Clock */
+  .dht-ck-flip-wrap { display: none; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  #dht_clockOverlay.st-flip .dht-ck-flip-wrap { display: flex; }
+  #dht_clockOverlay.st-flip .dht-ck-time { display: none; }
+  .dht-flip-unit {
+    position: relative; min-width: clamp(86px, 15vw, 168px);
+    padding: 14px 18px; border-radius: 14px;
+    background: linear-gradient(180deg, #222736 0%, #14171f 49%, #090b10 50%, #1a1f2b 100%);
+    border: 2px solid #333b4f; color: #f5a623;
+    font-size: clamp(44px, 9vw, 118px); font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+  }
+  .dht-flip-unit::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px;
+    background: rgba(0, 0, 0, 0.65);
+  }
+  .dht-flip-ampm {
+    font-size: 20px; font-weight: 900; color: #22d3ee;
+    padding: 8px 12px; border-radius: 10px; background: #14171f; border: 1px solid #334155;
+  }
+
+  /* Style 4: Analog + Digital with Size Controls */
+  .dht-ck-analog-wrap { display: none; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 12px; }
+  #dht_clockOverlay.st-analog .dht-ck-analog-wrap { display: flex; }
+  #dht_clockOverlay.st-analog .dht-ck-time { font-size: clamp(28px, 5vw, 60px); color: #34d399; }
+  .dht-ck-sizebar { display: inline-flex; align-items: center; gap: 6px; }
+  .dht-ck-size-lbl { font-size: 11px; font-weight: 800; color: #94a3b8; min-width: 48px; }
+
+  .dht-ck-analog {
+    width: 190px; height: 190px; border-radius: 50%;
+    border: 4px solid #f5a623; background: #0f131b;
+    position: relative; box-shadow: 0 0 28px rgba(245, 166, 35, 0.25);
+    transform: scale(var(--dht-analog-scale, 1));
+    transform-origin: center center;
+    transition: transform 0.18s ease;
+    margin: calc((var(--dht-analog-scale, 1) - 1) * 95px) 0;
+  }
+  .dht-ck-hand { position: absolute; bottom: 50%; left: 50%; transform-origin: bottom center; border-radius: 99px; }
+  .dht-ck-hr  { width: 6px; height: 50px; background: #f8fafc; margin-left: -3px; }
+  .dht-ck-min { width: 4px; height: 70px; background: #22d3ee; margin-left: -2px; }
+  .dht-ck-sec { width: 2px; height: 78px; background: #f5a623; margin-left: -1px; }
+  .dht-ck-dot {
+    position: absolute; top: 50%; left: 50%; width: 12px; height: 12px;
+    background: #f5a623; border-radius: 50%; transform: translate(-50%, -50%);
+  }
+
+  /* Timer + Note Card */
+  .dht-ck-timer-card {
+    margin-top: 20px; width: 100%; max-width: 540px;
+    background: #121620; border: 1px solid #2c3548; border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .dht-ck-timer-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .dht-ck-timer-val {
+    font-size: 28px; font-weight: 900; color: #f5a623;
+    font-variant-numeric: tabular-nums;
+  }
+  .dht-ck-note-inp {
+    width: 100%; box-sizing: border-box;
+    background: #090c12; border: 1px solid #334155; color: #f8fafc;
+    border-radius: 9px; padding: 8px 11px; font-size: 12.5px; font-family: inherit;
+    text-align: left;
+  }
+  .dht-ck-note-preview {
+    font-size: 12px; color: #22d3ee; text-align: left; min-height: 16px;
+  }
+
+  .dht-ck-edit {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10001;
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  }
+  .dht-ck-inp {
+    background: #14171f; border: 1px solid #334155; color: #f8fafc;
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: inherit;
+    text-align: center;
+  }
+</style>
+
+<div id="dht_clockOverlay" class="st-neon" aria-hidden="true">
+  <div class="dht-ck-topbar">
+    <div class="dht-ck-styles" role="group" aria-label="Clock Styles">
+      <button type="button" class="dht-ck-btn active" data-ck-style="neon">Digital Neon</button>
+      <button type="button" class="dht-ck-btn" data-ck-style="minimal">Minimal</button>
+      <button type="button" class="dht-ck-btn" data-ck-style="flip">Flipbook Clock</button>
+      <button type="button" class="dht-ck-btn" data-ck-style="analog">Analog + Digital</button>
+    </div>
+    <button type="button" class="dht-ck-btn close" id="dht_clockClose">✕ Exit (Esc)</button>
+  </div>
+
+  <div class="dht-ck-brand" id="dht_ckBrand">DHT</div>
+  <div class="dht-ck-phone" id="dht_ckPhone">📞 8372929859</div>
+
+  <div class="dht-ck-analog-wrap">
+    <div class="dht-ck-sizebar">
+      <button type="button" class="dht-ck-btn" id="dht_analogSmaller">A- (Chota)</button>
+      <span class="dht-ck-size-lbl" id="dht_analogScaleLbl">100%</span>
+      <button type="button" class="dht-ck-btn" id="dht_analogBigger">A+ (Bada)</button>
+      <button type="button" class="dht-ck-btn" id="dht_analogReset">Reset</button>
+    </div>
+    <div class="dht-ck-analog">
+      <div class="dht-ck-hand dht-ck-hr" id="dht_ckHr"></div>
+      <div class="dht-ck-hand dht-ck-min" id="dht_ckMin"></div>
+      <div class="dht-ck-hand dht-ck-sec" id="dht_ckSec"></div>
+      <div class="dht-ck-dot"></div>
+    </div>
+  </div>
+
+  <div class="dht-ck-flip-wrap" aria-hidden="true">
+    <div class="dht-flip-unit" id="dht_flipH">12</div>
+    <div class="dht-flip-unit" id="dht_flipM">00</div>
+    <div class="dht-flip-unit" id="dht_flipS">00</div>
+    <div class="dht-flip-ampm" id="dht_flipAP">AM</div>
+  </div>
+
+  <div class="dht-ck-time" id="dht_ckTime">12:00:00<span class="dht-ck-ampm">AM</span></div>
+  <div class="dht-ck-date" id="dht_ckDate">Monday, 21 Dec 2026</div>
+
+  <div class="dht-ck-timer-card">
+    <div class="dht-ck-timer-row">
+      <div class="dht-ck-timer-val" id="dht_ckTimerVal">25:00</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input type="number" id="dht_ckTimerMin" class="dht-ck-inp" value="25" min="1" max="360" style="width:68px;" title="Minutes" />
+        <button type="button" class="dht-ck-btn gold" id="dht_ckTimerStart">▶ Start</button>
+        <button type="button" class="dht-ck-btn" id="dht_ckTimerPause">❚❚ Pause</button>
+        <button type="button" class="dht-ck-btn" id="dht_ckTimerReset">↺ Reset</button>
+      </div>
+    </div>
+    <input type="text" id="dht_ckTimerNote" class="dht-ck-note-inp" placeholder="Timer Note: Yeh timer kis kaam ke liye set hai? (e.g. 12x36 Album PSD / Export)" />
+    <div class="dht-ck-note-preview" id="dht_ckTimerNoteView">Note: Koi kaam set nahi</div>
+  </div>
+
+  <div class="dht-ck-edit">
+    <input type="text" id="dht_ckNameInp" class="dht-ck-inp" placeholder="Studio Name" value="DHT" />
+    <input type="text" id="dht_ckPhoneInp" class="dht-ck-inp" placeholder="Mobile Number" value="8372929859" />
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STORE_KEY = "dht_fullpage_clock_cfg_v2";
+  var cfg = { style: "neon", name: "DHT", phone: "8372929859", analogScale: 1, timerMin: 25, timerNote: "" };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      cfg.style = saved.style || cfg.style;
+      cfg.name = saved.name || cfg.name;
+      cfg.phone = saved.phone || cfg.phone;
+      cfg.analogScale = Number(saved.analogScale) || 1;
+      cfg.timerMin = Number(saved.timerMin) || 25;
+      cfg.timerNote = saved.timerNote || "";
+    }
+  } catch (_) {}
+
+  var overlay = document.getElementById("dht_clockOverlay");
+  var clockTimerId = null;
+  var cdSec = cfg.timerMin * 60;
+  var cdRunning = false;
+  var cdTimerId = null;
+  var audioCtx = null;
+
+  function saveCfg() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (_) {}
+  }
+
+  function beep() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = 920;
+      gain.gain.value = 0.14;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      setTimeout(function () { osc.stop(); }, 320);
+    } catch (_) {}
+  }
+
+  function applyScale() {
+    cfg.analogScale = Math.max(0.65, Math.min(1.65, Number(cfg.analogScale.toFixed(2))));
+    overlay.style.setProperty("--dht-analog-scale", String(cfg.analogScale));
+    document.getElementById("dht_analogScaleLbl").textContent = Math.round(cfg.analogScale * 100) + "%";
+    saveCfg();
+  }
+
+  function applyNote() {
+    var txt = (cfg.timerNote || "").trim();
+    document.getElementById("dht_ckTimerNote").value = cfg.timerNote || "";
+    document.getElementById("dht_ckTimerNoteView").textContent = txt ? ("📌 Kaam: " + txt) : "Note: Koi kaam set nahi";
+  }
+
+  function renderCountdown() {
+    var m = Math.floor(cdSec / 60), s = cdSec % 60;
+    document.getElementById("dht_ckTimerVal").textContent =
+      String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function applyStyle(st) {
+    cfg.style = st || "neon";
+    overlay.classList.remove("st-neon", "st-minimal", "st-flip", "st-analog");
+    overlay.classList.add("st-" + cfg.style);
+    overlay.querySelectorAll("[data-ck-style]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-ck-style") === cfg.style);
+    });
+    saveCfg();
+  }
+
+  function applyIdentity() {
+    document.getElementById("dht_ckBrand").textContent = cfg.name || "DHT";
+    document.getElementById("dht_ckPhone").textContent = cfg.phone ? ("📞 " + cfg.phone) : "";
+    document.getElementById("dht_ckNameInp").value = cfg.name;
+    document.getElementById("dht_ckPhoneInp").value = cfg.phone;
+    document.getElementById("dht_ckTimerMin").value = cfg.timerMin;
+    applyNote();
+    applyScale();
+    renderCountdown();
+  }
+
+  function tick() {
+    var now = new Date();
+    var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+    var ampm = h >= 12 ? "PM" : "AM";
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+
+    var hs = String(h12).padStart(2, "0");
+    var ms = String(m).padStart(2, "0");
+    var ss = String(s).padStart(2, "0");
+
+    document.getElementById("dht_ckTime").innerHTML = hs + ":" + ms + ":" + ss + '<span class="dht-ck-ampm">' + ampm + "</span>";
+    document.getElementById("dht_flipH").textContent = hs;
+    document.getElementById("dht_flipM").textContent = ms;
+    document.getElementById("dht_flipS").textContent = ss;
+    document.getElementById("dht_flipAP").textContent = ampm;
+
+    document.getElementById("dht_ckDate").textContent = now.toLocaleDateString("en-IN", {
+      weekday: "long", day: "2-digit", month: "short", year: "numeric"
+    });
+
+    document.getElementById("dht_ckHr").style.transform = "rotate(" + (((h % 12) + m / 60) * 30) + "deg)";
+    document.getElementById("dht_ckMin").style.transform = "rotate(" + ((m + s / 60) * 6) + "deg)";
+    document.getElementById("dht_ckSec").style.transform = "rotate(" + (s * 6) + "deg)";
+  }
+
+  function openClock() {
+    applyIdentity();
+    applyStyle(cfg.style);
+    tick();
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+    if (clockTimerId) clearInterval(clockTimerId);
+    clockTimerId = setInterval(tick, 1000);
+  }
+
+  function closeClock() {
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden", "true");
+    if (clockTimerId) { clearInterval(clockTimerId); clockTimerId = null; }
+  }
+
+  overlay.querySelectorAll("[data-ck-style]").forEach(function (btn) {
+    btn.addEventListener("click", function () { applyStyle(btn.getAttribute("data-ck-style")); });
+  });
+
+  document.getElementById("dht_analogSmaller").addEventListener("click", function () { cfg.analogScale -= 0.15; applyScale(); });
+  document.getElementById("dht_analogBigger").addEventListener("click", function () { cfg.analogScale += 0.15; applyScale(); });
+  document.getElementById("dht_analogReset").addEventListener("click", function () { cfg.analogScale = 1; applyScale(); });
+
+  document.getElementById("dht_ckTimerStart").addEventListener("click", function () {
+    cfg.timerMin = Math.max(1, Number(document.getElementById("dht_ckTimerMin").value) || 25);
+    if (!cdRunning && cdSec <= 0) cdSec = cfg.timerMin * 60;
+    if (cdSec === cfg.timerMin * 60 || !cdRunning) {
+      var inpMin = Number(document.getElementById("dht_ckTimerMin").value) || cfg.timerMin;
+      if (cdSec === cfg.timerMin * 60) cdSec = inpMin * 60;
+    }
+    saveCfg();
+    cdRunning = true;
+    if (cdTimerId) clearInterval(cdTimerId);
+    cdTimerId = setInterval(function () {
+      if (!cdRunning) return;
+      if (cdSec > 0) {
+        cdSec--;
+        renderCountdown();
+      } else {
+        clearInterval(cdTimerId);
+        cdRunning = false;
+        beep();
+      }
+    }, 1000);
+  });
+
+  document.getElementById("dht_ckTimerPause").addEventListener("click", function () { cdRunning = false; });
+  document.getElementById("dht_ckTimerReset").addEventListener("click", function () {
+    cdRunning = false;
+    if (cdTimerId) { clearInterval(cdTimerId); cdTimerId = null; }
+    cfg.timerMin = Math.max(1, Number(document.getElementById("dht_ckTimerMin").value) || 25);
+    cdSec = cfg.timerMin * 60;
+    saveCfg();
+    renderCountdown();
+  });
+
+  document.getElementById("dht_ckTimerNote").addEventListener("input", function (e) {
+    cfg.timerNote = e.target.value;
+    applyNote();
+    saveCfg();
+  });
+
+  document.getElementById("dht_clockClose").addEventListener("click", closeClock);
+  document.getElementById("dht_ckNameInp").addEventListener("input", function (e) {
+    cfg.name = e.target.value;
+    document.getElementById("dht_ckBrand").textContent = cfg.name || "DHT";
+    saveCfg();
+  });
+  document.getElementById("dht_ckPhoneInp").addEventListener("input", function (e) {
+    cfg.phone = e.target.value;
+    document.getElementById("dht_ckPhone").textContent = cfg.phone ? ("📞 " + cfg.phone) : "";
+    saveCfg();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closeClock();
+  });
+
+  function mountTrigger() {
+    if (document.getElementById("dht_clockOpenBtn") || document.getElementById("dht_clockOpenFallback")) return;
+    var bar = document.getElementById("dht_themeBar");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "🕒 Clock";
+    btn.title = "Full Page Clock Mode";
+    btn.addEventListener("click", openClock);
+    if (bar) {
+      btn.id = "dht_clockOpenBtn";
+      btn.className = "dht-th-btn";
+      bar.appendChild(btn);
+    } else {
+      btn.id = "dht_clockOpenFallback";
+      document.body.appendChild(btn);
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountTrigger);
+  else mountTrigger();
+  setTimeout(mountTrigger, 350);
+})();
+</script>
+<!-- DHT_FULLPAGE_CLOCK_PRO_END -->
+<!-- [DHT END #13: Feature #13] -->
+
+<!-- [DHT START #14: Feature #14] -->
+<!-- DHT_CLOCK_ALARM_ADDON_START -->
+<style>
+  .dht-ck-alarm-box {
+    margin-top: 6px; padding-top: 8px;
+    border-top: 1px dashed #2c3548;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .dht-ck-alarm-row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .dht-ck-alarm-banner {
+    display: none; padding: 8px 10px; border-radius: 9px;
+    background: rgba(245, 166, 35, 0.18); border: 1.5px solid #f5a623;
+    color: #fde68a; font-size: 12.5px; font-weight: 800;
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .dht-ck-alarm-banner.ringing { display: flex; }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var ALARM_KEY = "dht_clock_alarm_v1";
+  var cfg = { time: "", label: "", enabled: false, lastFired: "" };
+  try {
+    var saved = JSON.parse(localStorage.getItem(ALARM_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      cfg.time = saved.time || "";
+      cfg.label = saved.label || "";
+      cfg.enabled = !!saved.enabled;
+      cfg.lastFired = saved.lastFired || "";
+    }
+  } catch (_) {}
+
+  var alarmLoop = null;
+  var audioCtx = null;
+
+  function saveAlarm() {
+    try { localStorage.setItem(ALARM_KEY, JSON.stringify(cfg)); } catch (_) {}
+  }
+
+  function beepOnce() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 1046;
+      gain.gain.value = 0.16;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      setTimeout(function () { osc.stop(); }, 340);
+    } catch (_) {}
+  }
+
+  function startRinging(msg) {
+    var banner = document.getElementById("dht_ckAlarmBanner");
+    var txt = document.getElementById("dht_ckAlarmMsg");
+    if (banner && txt) {
+      txt.textContent = "🔔 ALARM: " + (msg || "Time ho gaya!");
+      banner.classList.add("ringing");
+    }
+    if ("Notification" in window && Notification.permission === "granted") {
+      try { new Notification("DHT Studio Alarm", { body: msg || "Time ho gaya!" }); } catch (_) {}
+    }
+    stopRinging();
+    beepOnce();
+    alarmLoop = setInterval(beepOnce, 1300);
+  }
+
+  function stopRinging() {
+    if (alarmLoop) { clearInterval(alarmLoop); alarmLoop = null; }
+    var banner = document.getElementById("dht_ckAlarmBanner");
+    if (banner) banner.classList.remove("ringing");
+  }
+
+  function mountAlarmUI() {
+    var card = document.querySelector("#dht_clockOverlay .dht-ck-timer-card");
+    if (!card || document.getElementById("dht_ckAlarmBox")) return;
+
+    var box = document.createElement("div");
+    box.id = "dht_ckAlarmBox";
+    box.className = "dht-ck-alarm-box";
+    box.innerHTML =
+      '<div class="dht-ck-alarm-row">' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+          '<span style="font-size:11px;font-weight:800;color:#94a3b8;">⏰ Alarm:</span>' +
+          '<input type="time" id="dht_ckAlarmTime" class="dht-ck-inp" />' +
+          '<input type="text" id="dht_ckAlarmLabel" class="dht-ck-inp" placeholder="Alarm kaam note" style="width:170px;text-align:left;" />' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+          '<button type="button" class="dht-ck-btn gold" id="dht_ckAlarmToggle">Set Alarm</button>' +
+          '<button type="button" class="dht-ck-btn close" id="dht_ckAlarmStop">🔕 Stop</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dht-ck-alarm-banner" id="dht_ckAlarmBanner">' +
+        '<span id="dht_ckAlarmMsg">🔔 ALARM</span>' +
+        '<button type="button" class="dht-ck-btn" id="dht_ckAlarmDismiss">Dismiss</button>' +
+      '</div>';
+
+    card.appendChild(box);
+
+    var tInp = document.getElementById("dht_ckAlarmTime");
+    var lInp = document.getElementById("dht_ckAlarmLabel");
+    var togBtn = document.getElementById("dht_ckAlarmToggle");
+
+    tInp.value = cfg.time;
+    lInp.value = cfg.label;
+
+    function syncBtn() {
+      togBtn.textContent = cfg.enabled ? "🔔 ON (" + (cfg.time || "--:--") + ")" : "Set Alarm";
+      togBtn.classList.toggle("active", cfg.enabled);
+    }
+    syncBtn();
+
+    togBtn.addEventListener("click", function () {
+      cfg.time = tInp.value;
+      cfg.label = lInp.value.trim();
+      if (!cfg.time) return;
+      cfg.enabled = !cfg.enabled;
+      cfg.lastFired = "";
+      if (cfg.enabled && "Notification" in window && Notification.permission === "default") {
+        try { Notification.requestPermission(); } catch (_) {}
+      }
+      saveAlarm();
+      syncBtn();
+    });
+
+    tInp.addEventListener("change", function () { cfg.time = tInp.value; cfg.lastFired = ""; saveAlarm(); syncBtn(); });
+    lInp.addEventListener("input", function () { cfg.label = lInp.value; saveAlarm(); });
+    document.getElementById("dht_ckAlarmStop").addEventListener("click", stopRinging);
+    document.getElementById("dht_ckAlarmDismiss").addEventListener("click", stopRinging);
+  }
+
+  function checkAlarmClock() {
+    if (!cfg.enabled || !cfg.time) return;
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, "0");
+    var mm = String(now.getMinutes()).padStart(2, "0");
+    var curHM = hh + ":" + mm;
+    var stamp = now.toISOString().slice(0, 10) + " " + curHM;
+    if (curHM === cfg.time && cfg.lastFired !== stamp) {
+      cfg.lastFired = stamp;
+      saveAlarm();
+      startRinging(cfg.label || ("Alarm " + cfg.time));
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountAlarmUI);
+  } else {
+    mountAlarmUI();
+  }
+  setInterval(function () {
+    mountAlarmUI();
+    checkAlarmClock();
+  }, 1000);
+})();
+</script>
+<!-- DHT_CLOCK_ALARM_ADDON_END -->
+
+<!-- [DHT END #14: Feature #14] -->
+
+<!-- [DHT START #15: Feature #15] -->
+<!-- DHT_SIDEBAR_SCROLL_LOCK_AND_THEME_SLIDE_START -->
+<style>
+  #mod-hdd .sidebar,
+  #mod-hdd .hdd-sidebar,
+  #hdd_hddList {
+    overscroll-behavior: contain !important;
+    overscroll-behavior-y: contain !important;
+  }
+
+  #dht_themeBar {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease !important;
+    transform-origin: bottom left;
+  }
+  #dht_themeBar.dht-theme-collapsed {
+    transform: translateY(calc(100% - 34px)) !important;
+  }
+  #dht_themeBar.dht-theme-collapsed .dht-th-btn,
+  #dht_themeBar.dht-theme-collapsed .dht-th-picker-wrap {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dht-th-slide-btn {
+    border: 1px solid #334155;
+    background: #1b202c;
+    color: #f5a623;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .dht-th-slide-btn:hover {
+    background: #f5a623;
+    color: #0b0d11;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+
+  var SLIDE_KEY = "dht_theme_bar_collapsed_v1";
+
+  function bindSidebarScrollContain() {
+    var targets = [
+      document.getElementById("hdd_hddList"),
+      document.querySelector("#mod-hdd .sidebar"),
+      document.querySelector("#mod-hdd .hdd-sidebar")
+    ].filter(Boolean);
+
+    targets.forEach(function (el) {
+      if (el.dataset.dhtScrollLock === "1") return;
+      el.dataset.dhtScrollLock = "1";
+
+      el.addEventListener("wheel", function (e) {
+        var deltaY = e.deltaY;
+        if (!deltaY) return;
+        var canScroll = el.scrollHeight > el.clientHeight + 1;
+        if (!canScroll) {
+          e.preventDefault();
+          return;
+        }
+        var atTop = el.scrollTop <= 0;
+        var atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+        if ((deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) {
+          e.preventDefault();
+        }
+        e.stopPropagation();
+      }, { passive: false });
+    });
+  }
+
+  function setupThemeSlide() {
+    var bar = document.getElementById("dht_themeBar");
+    if (!bar) return;
+
+    var toggle = document.getElementById("dht_themeSlideToggle");
+    if (!toggle) {
+      toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.id = "dht_themeSlideToggle";
+      toggle.className = "dht-th-slide-btn";
+      toggle.title = "Theme bar slide open/close";
+      bar.insertBefore(toggle, bar.firstChild);
+    }
+
+    var collapsed = false;
+    try { collapsed = localStorage.getItem(SLIDE_KEY) === "1"; } catch (_) {}
+
+    function applyCollapsed(state) {
+      collapsed = !!state;
+      bar.classList.toggle("dht-theme-collapsed", collapsed);
+      toggle.textContent = collapsed ? "▴ Theme" : "▾";
+      try { localStorage.setItem(SLIDE_KEY, collapsed ? "1" : "0"); } catch (_) {}
+    }
+
+    if (!toggle.dataset.dhtBound) {
+      toggle.dataset.dhtBound = "1";
+      toggle.addEventListener("click", function (e) {
+        e.stopPropagation();
+        applyCollapsed(!collapsed);
+      });
+    }
+
+    applyCollapsed(collapsed);
+  }
+
+  function boot() {
+    bindSidebarScrollContain();
+    setupThemeSlide();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+  setTimeout(boot, 350);
+})();
+</script>
+<!-- DHT_SIDEBAR_SCROLL_LOCK_AND_THEME_SLIDE_END -->
+<!-- [DHT END #15: Feature #15] -->
+
+<!-- [DHT START #16: Feature #16] -->
+<!-- DHT_HDD_SLIDEBAR_ADDON_START -->
+<style>
+  #mod-hdd .sidebar,
+  #mod-hdd .hdd-sidebar,
+  #hdd_hddList {
+    overflow-y: auto !important;
+    scrollbar-width: thin;
+    scrollbar-color: #f5a623 #0e1118;
+    overscroll-behavior: contain !important;
+  }
+
+  #mod-hdd .sidebar::-webkit-scrollbar,
+  #mod-hdd .hdd-sidebar::-webkit-scrollbar,
+  #hdd_hddList::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  #mod-hdd .sidebar::-webkit-scrollbar-track,
+  #mod-hdd .hdd-sidebar::-webkit-scrollbar-track,
+  #hdd_hddList::-webkit-scrollbar-track {
+    background: #0e1118;
+    border-radius: 999px;
+  }
+
+  #mod-hdd .sidebar::-webkit-scrollbar-thumb,
+  #mod-hdd .hdd-sidebar::-webkit-scrollbar-thumb,
+  #hdd_hddList::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #f5a623, #22d3ee);
+    border-radius: 999px;
+    border: 1px solid #0e1118;
+  }
+
+  #mod-hdd .sidebar::-webkit-scrollbar-thumb:hover,
+  #mod-hdd .hdd-sidebar::-webkit-scrollbar-thumb:hover,
+  #hdd_hddList::-webkit-scrollbar-thumb:hover {
+    background: #f5a623;
+  }
+
+  .dht-hdd-rail-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    position: relative;
+  }
+  .dht-hdd-rail-wrap > #hdd_hddList {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .dht-hdd-rail {
+    width: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(245, 166, 35, 0.25);
+    position: relative;
+    cursor: pointer;
+    flex: 0 0 10px;
+  }
+  .dht-hdd-rail-thumb {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 0;
+    min-height: 28px;
+    border-radius: 999px;
+    background: #f5a623;
+    box-shadow: 0 0 8px rgba(245, 166, 35, 0.45);
+    cursor: grab;
+  }
+  .dht-hdd-rail-thumb:active { cursor: grabbing; }
+</style>
+
+<script>
+(function () {
+  "use strict";
+
+  function attachSlidebar() {
+    var list = document.getElementById("hdd_hddList");
+    if (!list || !list.parentNode) return;
+
+    var wrap = list.parentNode.closest(".dht-hdd-rail-wrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "dht-hdd-rail-wrap";
+      list.parentNode.insertBefore(wrap, list);
+      wrap.appendChild(list);
+    }
+
+    var rail = wrap.querySelector(".dht-hdd-rail");
+    var thumb = rail && rail.querySelector(".dht-hdd-rail-thumb");
+    if (!rail) {
+      rail = document.createElement("div");
+      rail.className = "dht-hdd-rail";
+      rail.title = "Drag ya click karke Hard Drives scroll karein";
+      thumb = document.createElement("div");
+      thumb.className = "dht-hdd-rail-thumb";
+      rail.appendChild(thumb);
+      wrap.appendChild(rail);
+    }
+
+    function syncThumb() {
+      var sh = list.scrollHeight;
+      var ch = list.clientHeight;
+      var rh = rail.clientHeight;
+      if (sh <= ch + 1 || rh <= 0) {
+        rail.style.opacity = "0.25";
+        thumb.style.height = "100%";
+        thumb.style.top = "0px";
+        return;
+      }
+      rail.style.opacity = "1";
+      var th = Math.max(28, Math.round((ch / sh) * rh));
+      var maxTop = Math.max(0, rh - th);
+      var ratio = list.scrollTop / Math.max(1, sh - ch);
+      thumb.style.height = th + "px";
+      thumb.style.top = Math.round(ratio * maxTop) + "px";
+    }
+
+    if (!list.dataset.dhtRailBound) {
+      list.dataset.dhtRailBound = "1";
+      list.addEventListener("scroll", syncThumb, { passive: true });
+      window.addEventListener("resize", syncThumb);
+
+      var dragging = false, startY = 0, startScroll = 0;
+      thumb.addEventListener("mousedown", function (e) {
+        dragging = true;
+        startY = e.clientY;
+        startScroll = list.scrollTop;
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      document.addEventListener("mousemove", function (e) {
+        if (!dragging) return;
+        var sh = list.scrollHeight, ch = list.clientHeight, rh = rail.clientHeight;
+        var th = thumb.offsetHeight || 28;
+        var travel = Math.max(1, rh - th);
+        var dy = e.clientY - startY;
+        list.scrollTop = startScroll + (dy / travel) * Math.max(0, sh - ch);
+      });
+
+      document.addEventListener("mouseup", function () { dragging = false; });
+
+      rail.addEventListener("click", function (e) {
+        if (e.target === thumb) return;
+        var rect = rail.getBoundingClientRect();
+        var ratio = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+        list.scrollTop = ratio * Math.max(0, list.scrollHeight - list.clientHeight);
+      });
+    }
+
+    syncThumb();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", attachSlidebar);
+  } else {
+    attachSlidebar();
+  }
+  setTimeout(attachSlidebar, 400);
+})();
+</script>
+<!-- DHT_HDD_SLIDEBAR_ADDON_END -->
+
+<!-- [DHT END #16: Feature #16] -->
+
+<!-- [DHT START #17: Feature #17] -->
+<!-- DHT_HDD_SLIDEBAR_OPEN_CLOSE_START -->
+<style>
+  #mod-hdd .dht-hdd-toggle-btn {
+    border: 1px solid #f5a623;
+    background: #14171f;
+    color: #f5a623;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  #mod-hdd .dht-hdd-toggle-btn:hover {
+    background: #f5a623;
+    color: #0b0d11;
+  }
+
+  #mod-hdd.dht-hdd-panel-closed .sidebar,
+  #mod-hdd.dht-hdd-panel-closed .hdd-sidebar {
+    display: none !important;
+  }
+
+  #dht_hddFloatingOpenBtn {
+    display: none;
+    position: fixed;
+    left: 12px;
+    top: 86px;
+    z-index: 640;
+    border: 1.5px solid #f5a623;
+    background: #14171f;
+    color: #f5a623;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  }
+  #mod-hdd.dht-hdd-panel-closed ~ #dht_hddFloatingOpenBtn,
+  body.dht-hdd-closed-active #dht_hddFloatingOpenBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "dht_hdd_slidebar_open_v1";
+  var isOpen = true;
+  try {
+    var v = localStorage.getItem(KEY);
+    if (v === "0") isOpen = false;
+  } catch (_) {}
+
+  function findSidebar() {
+    var mod = document.getElementById("mod-hdd");
+    if (!mod) return { mod: null, sb: null };
+    var sb = mod.querySelector(".sidebar") || mod.querySelector(".hdd-sidebar");
+    if (!sb && document.getElementById("hdd_hddList")) {
+      sb = document.getElementById("hdd_hddList").closest("aside, nav, div[class*='side']");
+    }
+    return { mod: mod, sb: sb };
+  }
+
+  function applyState() {
+    var ref = findSidebar();
+    var mod = ref.mod;
+    var sb = ref.sb;
+    if (!mod) return;
+
+    mod.classList.toggle("dht-hdd-panel-closed", !isOpen);
+    if (sb && !mod.querySelector(".sidebar") && !mod.querySelector(".hdd-sidebar")) {
+      sb.style.display = isOpen ? "" : "none";
+    }
+
+    var hddActive = mod.offsetParent !== null || getComputedStyle(mod).display !== "none";
+    document.body.classList.toggle("dht-hdd-closed-active", !isOpen && hddActive);
+
+    var inlineBtn = document.getElementById("dht_hddToggleBtn");
+    if (inlineBtn) {
+      inlineBtn.textContent = isOpen ? "◀ Close Slidebar" : "▶ Open Slidebar";
+    }
+    var rail = document.querySelector("#mod-hdd .dht-hdd-rail-wrap");
+    if (rail) rail.style.display = isOpen ? "" : "none";
+
+    try { localStorage.setItem(KEY, isOpen ? "1" : "0"); } catch (_) {}
+  }
+
+  function togglePanel(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    isOpen = !isOpen;
+    applyState();
+  }
+
+  function mountControls() {
+    var ref = findSidebar();
+    var mod = ref.mod;
+    var sb = ref.sb;
+    if (!mod) return;
+
+    if (sb && !document.getElementById("dht_hddToggleBtn")) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "dht_hddToggleBtn";
+      btn.className = "dht-hdd-toggle-btn";
+      btn.title = "Hard Drives slidebar open/close";
+      btn.addEventListener("click", togglePanel);
+
+      var head = sb.querySelector(".sidebar-head, .hdd-head, .panel-head") || sb.firstElementChild;
+      if (head && head.parentNode) {
+        var wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;justify-content:flex-end;padding:4px 6px 0;";
+        wrap.appendChild(btn);
+        head.parentNode.insertBefore(wrap, head);
+      } else {
+        sb.insertBefore(btn, sb.firstChild);
+      }
+    }
+
+    if (!document.getElementById("dht_hddFloatingOpenBtn")) {
+      var fab = document.createElement("button");
+      fab.type = "button";
+      fab.id = "dht_hddFloatingOpenBtn";
+      fab.textContent = "▶ HDD Slidebar";
+      fab.title = "Hard Drives slidebar open karein";
+      fab.addEventListener("click", togglePanel);
+      document.body.appendChild(fab);
+    }
+
+    applyState();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountControls);
+  } else {
+    mountControls();
+  }
+  setTimeout(mountControls, 350);
+  document.addEventListener("click", function () {
+    setTimeout(applyState, 80);
+  });
+})();
+</script>
+<!-- DHT_HDD_SLIDEBAR_OPEN_CLOSE_END -->
+<!-- [DHT END #17: Feature #17] -->
+
+<!-- [DHT START #18: Feature #18] -->
+<!-- DHT_HDD_SIZE_CONTROL_START -->
+<style>
+  #mod-hdd {
+    --dht-hdd-width: 280px;
+    --dht-hdd-scale: 1;
+  }
+  #mod-hdd .sidebar,
+  #mod-hdd .hdd-sidebar {
+    width: var(--dht-hdd-width) !important;
+    min-width: 190px !important;
+    max-width: 460px !important;
+    transition: width 0.16s ease;
+  }
+  #mod-hdd .hdd-item {
+    padding: calc(8px * var(--dht-hdd-scale)) calc(10px * var(--dht-hdd-scale)) !important;
+    font-size: calc(12px * var(--dht-hdd-scale)) !important;
+  }
+  #mod-hdd .hdd-item .hdd-name {
+    font-size: calc(12.5px * var(--dht-hdd-scale)) !important;
+  }
+  #mod-hdd .dht-hdd-sizebar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    padding: 4px 6px;
+    margin-bottom: 5px;
+    background: #0e0f12;
+    border: 1px solid #262b38;
+    border-radius: 8px;
+  }
+  #mod-hdd .dht-hdd-size-lbl {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #94a3b8;
+    margin-right: auto;
+  }
+  #mod-hdd .dht-hdd-zbtn {
+    border: 1px solid #343946;
+    background: #1d2027;
+    color: #e2e8f0;
+    font-family: inherit;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 3px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  #mod-hdd .dht-hdd-zbtn.active {
+    background: #f5a623;
+    border-color: #f5a623;
+    color: #0e0f12;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "dht_hdd_panel_size_v1";
+  var PRESETS = {
+    s: { width: 215, scale: 0.86 },
+    m: { width: 280, scale: 1.00 },
+    l: { width: 370, scale: 1.16 }
+  };
+  var state = { preset: "m", width: 280, scale: 1.0 };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && typeof saved === "object") {
+      state.preset = saved.preset || "m";
+      state.width = Number(saved.width) || 280;
+      state.scale = Number(saved.scale) || 1;
+    }
+  } catch (_) {}
+
+  function clampState() {
+    state.width = Math.max(195, Math.min(450, Math.round(state.width)));
+    state.scale = Math.max(0.8, Math.min(1.3, Number(state.scale.toFixed(2))));
+  }
+
+  function applySize() {
+    clampState();
+    var mod = document.getElementById("mod-hdd");
+    if (!mod) return;
+    mod.style.setProperty("--dht-hdd-width", state.width + "px");
+    mod.style.setProperty("--dht-hdd-scale", String(state.scale));
+
+    var bar = document.getElementById("dht_hddSizeBar");
+    if (bar) {
+      bar.querySelectorAll("[data-hz]").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-hz") === state.preset);
+      });
+      var pct = bar.querySelector(".dht-hdd-size-lbl");
+      if (pct) pct.textContent = "Size " + Math.round(state.scale * 100) + "%";
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  function mountSizeBar() {
+    var mod = document.getElementById("mod-hdd");
+    var list = document.getElementById("hdd_hddList");
+    if (!mod || !list || !list.parentNode) return;
+
+    if (!document.getElementById("dht_hddSizeBar")) {
+      var bar = document.createElement("div");
+      bar.id = "dht_hddSizeBar";
+      bar.className = "dht-hdd-sizebar";
+      bar.innerHTML =
+        '<span class="dht-hdd-size-lbl">Size 100%</span>' +
+        '<button type="button" class="dht-hdd-zbtn" data-hz="minus">-</button>' +
+        '<button type="button" class="dht-hdd-zbtn" data-hz="s">S</button>' +
+        '<button type="button" class="dht-hdd-zbtn" data-hz="m">M</button>' +
+        '<button type="button" class="dht-hdd-zbtn" data-hz="l">L</button>' +
+        '<button type="button" class="dht-hdd-zbtn" data-hz="plus">+</button>' +
+        '<button type="button" class="dht-hdd-zbtn" data-hz="reset">Reset</button>';
+
+      var host = list.parentNode.closest(".dht-hdd-rail-wrap") || list;
+      host.parentNode.insertBefore(bar, host);
+
+      bar.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-hz]");
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var act = btn.getAttribute("data-hz");
+        if (PRESETS[act]) {
+          state.preset = act;
+          state.width = PRESETS[act].width;
+          state.scale = PRESETS[act].scale;
+        } else if (act === "minus") {
+          state.preset = "custom";
+          state.width -= 30;
+          state.scale -= 0.06;
+        } else if (act === "plus") {
+          state.preset = "custom";
+          state.width += 30;
+          state.scale += 0.06;
+        } else if (act === "reset") {
+          state.preset = "m";
+          state.width = PRESETS.m.width;
+          state.scale = PRESETS.m.scale;
+        }
+        applySize();
+      });
+    }
+    applySize();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountSizeBar);
+  } else {
+    mountSizeBar();
+  }
+  setTimeout(mountSizeBar, 350);
+})();
+</script>
+<!-- DHT_HDD_SIZE_CONTROL_END -->
+<!-- [DHT END #18: Feature #18] -->
+
+<!-- [DHT START #19: Feature #19] -->
+<!-- DHT_HDD_DRAG_RESIZE_AUTO_ADJUST_START -->
+<style>
+  #mod-hdd {
+    --dht-hdd-width: 280px;
+    --dht-hdd-scale: 1;
+  }
+
+  /* Sidebar + Main Panel Auto-Adjust */
+  #mod-hdd .app-layout,
+  #mod-hdd .layout,
+  #mod-hdd .main-wrap,
+  #mod-hdd .hdd-layout {
+    display: flex !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #mod-hdd .sidebar,
+  #mod-hdd .hdd-sidebar {
+    position: relative !important;
+    flex: 0 0 var(--dht-hdd-width) !important;
+    width: var(--dht-hdd-width) !important;
+    min-width: 175px !important;
+    max-width: 520px !important;
+    box-sizing: border-box !important;
+  }
+
+  #mod-hdd .main,
+  #mod-hdd .content,
+  #mod-hdd .main-content,
+  #mod-hdd .hdd-main {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+    box-sizing: border-box !important;
+    transition: padding 0.15s ease;
+  }
+
+  /* Grids inside main panel auto-reflow smoothly */
+  #mod-hdd .studios-grid,
+  #mod-hdd .projects-grid,
+  #mod-hdd .cards-grid,
+  #mod-hdd .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+  }
+
+  /* Drag Resize Handle */
+  #dht_hddResizer {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    bottom: 0;
+    width: 8px;
+    z-index: 50;
+    cursor: col-resize;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+  }
+  #dht_hddResizer::after {
+    content: "";
+    width: 3px;
+    height: 44px;
+    border-radius: 99px;
+    background: rgba(245, 166, 35, 0.45);
+    transition: background 0.15s ease, height 0.15s ease, box-shadow 0.15s ease;
+  }
+  #dht_hddResizer:hover::after,
+  body.dht-resizing-hdd #dht_hddResizer::after {
+    background: #f5a623;
+    height: 76px;
+    box-shadow: 0 0 12px rgba(245, 166, 35, 0.75);
+  }
+  body.dht-resizing-hdd {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+  body.dht-resizing-hdd #mod-hdd .sidebar,
+  body.dht-resizing-hdd #mod-hdd .hdd-sidebar {
+    transition: none !important;
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "dht_hdd_panel_size_v1";
+  var MIN_W = 175, MAX_W = 520, DEF_W = 280;
+
+  var state = { preset: "m", width: DEF_W, scale: 1.0 };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && typeof saved === "object") {
+      state.preset = saved.preset || "m";
+      state.width = Number(saved.width) || DEF_W;
+      state.scale = Number(saved.scale) || 1.0;
+    }
+  } catch (_) {}
+
+  function widthToScale(w) {
+    var ratio = (w - MIN_W) / (MAX_W - MIN_W);
+    return Number((0.82 + ratio * 0.43).toFixed(2));
+  }
+
+  function applyLayout(w, saveNow) {
+    var mod = document.getElementById("mod-hdd");
+    if (!mod) return;
+    state.width = Math.max(MIN_W, Math.min(MAX_W, Math.round(w)));
+    state.scale = widthToScale(state.width);
+
+    mod.style.setProperty("--dht-hdd-width", state.width + "px");
+    mod.style.setProperty("--dht-hdd-scale", String(state.scale));
+
+    var lbl = document.querySelector("#dht_hddSizeBar .dht-hdd-size-lbl");
+    if (lbl) lbl.textContent = state.width + "px · " + Math.round(state.scale * 100) + "%";
+
+    if (saveNow) {
+      state.preset = "custom";
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  function findSidebar() {
+    var mod = document.getElementById("mod-hdd");
+    if (!mod) return null;
+    var sb = mod.querySelector(".sidebar") || mod.querySelector(".hdd-sidebar");
+    if (!sb) {
+      var list = document.getElementById("hdd_hddList");
+      if (list) sb = list.closest("aside, nav, div[class*='side']");
+    }
+    return sb;
+  }
+
+  function mountResizer() {
+    var sb = findSidebar();
+    if (!sb) return;
+
+    if (!document.getElementById("dht_hddResizer")) {
+      var handle = document.createElement("div");
+      handle.id = "dht_hddResizer";
+      handle.title = "Drag karke chota/bada karein (Double-click = Reset)";
+      sb.appendChild(handle);
+
+      var dragging = false;
+      var startX = 0;
+      var startW = state.width;
+
+      function onStart(clientX) {
+        dragging = true;
+        startX = clientX;
+        startW = sb.getBoundingClientRect().width || state.width;
+        document.body.classList.add("dht-resizing-hdd");
+      }
+
+      function onMove(clientX) {
+        if (!dragging) return;
+        applyLayout(startW + (clientX - startX), false);
+      }
+
+      function onEnd() {
+        if (!dragging) return;
+        dragging = false;
+        document.body.classList.remove("dht-resizing-hdd");
+        applyLayout(state.width, true);
+      }
+
+      handle.addEventListener("mousedown", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        onStart(e.clientX);
+      });
+      document.addEventListener("mousemove", function (e) { onMove(e.clientX); });
+      document.addEventListener("mouseup", onEnd);
+
+      handle.addEventListener("touchstart", function (e) {
+        if (!e.touches[0]) return;
+        e.stopPropagation();
+        onStart(e.touches[0].clientX);
+      }, { passive: true });
+      document.addEventListener("touchmove", function (e) {
+        if (!dragging || !e.touches[0]) return;
+        onMove(e.touches[0].clientX);
+      }, { passive: true });
+      document.addEventListener("touchend", onEnd);
+
+      handle.addEventListener("dblclick", function (e) {
+        e.stopPropagation();
+        applyLayout(DEF_W, true);
+      });
+    }
+
+    applyLayout(state.width, false);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountResizer);
+  } else {
+    mountResizer();
+  }
+  setTimeout(mountResizer, 380);
+})();
+</script>
+<!-- DHT_HDD_DRAG_RESIZE_AUTO_ADJUST_END -->
+<!-- [DHT END #19: Feature #19] -->
 </body>
 </html>
